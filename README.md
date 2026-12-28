@@ -1,35 +1,14 @@
-# Social Workbench
+# Social Workbench v2
 
-**Görünürlük, AI Arama (GEO), Teknik SEO, Sosyal Kart, Dönüşüm (CRO) ve Rakip Kıyaslama Masaüstü Stüdyosu.**
+**8 Platform Hesap Kasası, AI-Kokmayan Taktik Fabrikası, Günlük Otomasyon Kuyruğu, Canlı Hesap Analizi ve Yerel AI MCP Merkezi.**
 
-**Social Workbench**, Royhult Workbench üçlüsünün (Security Workbench · Code Workbench · Social Workbench) büyüme, keşfedilebilirlik ve dijital dönüşüm ayağıdır. Herhangi bir API anahtarına ihtiyaç duymadan gerçek canlı HTTP, HTML, Schema.org JSON-LD, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, indirilen kapak görseli (`og:image`) ve yerel medya/metin analizlerini Rust hızında çalıştırır.
+**Social Workbench v2**, birden fazla platformu (YouTube, X, Telegram, TikTok, Facebook, Instagram, LinkedIn, Reddit) tek bir sade masaüstü uygulamasında bağlayıp her platformun **tek saf nişini** koruyarak büyümeni ve günlük paylaşım otomasyonunu yönetmeni sağlar.
 
-## 8 Büyüme Alanı ve 10 Modül
+## 6 Sade Ekran
 
-| Modül | Alan | Ne Ölçer / Ne Üretir? |
-|---|---|---|
-| **Özet** | Tümü | 0–100 Görünürlük Puanı, Kesin Sorun / İnceleme Radarı dağılımı, canlı site TTFB izleme, Teknik İngilizce **AI İnceleme Dosyası (EN)** ve HTML/MD/JSON/SARIF raporları |
-| **Büyüme Haritası** | 8 Alan | 57 deterministik kural kataloğu, elle doğrulama kontrol listesi ve tek tıkla **Tam Görünürlük Denetimi** |
-| **AI Arama & GEO** | `GEO` | ChatGPT (`OAI-SearchBot`/`GPTBot`), Perplexity, Gemini, Claude tarayıcı erişimi, `/llms.txt`, Schema.org JSON-LD, `sameAs`, SSR kelime yoğunluğu ve SSS sinyalleri |
-| **Teknik SEO & Hız** | `SEO`, `SPD` | Title/Meta uzunluğu, H1, `noindex` alarmı, canonical, robots, sitemap, viewport, görsel alt/WebP, TTFB gecikmesi, Brotli/Gzip sıkıştırma ve render-blocking betikler |
-| **Sosyal Kartlar** | `SOC` | Gerçek `og:image` dosyasını indirip piksel/oran/KB (**WhatsApp 300 KB sınırı**) ölçer ve **6 platformda (WhatsApp, X, LinkedIn, Telegram, Facebook, Reddit)** canlı önizleme çizer |
-| **Satış & Piksel (CRO)** | `CRO`, `TRK` | CTA düğmeleri, tek tıkla WhatsApp (`wa.me`), telefon/e-posta/form, sosyal kanal bağlantıları, güven/fiyat sinyalleri, GA4/Plausible/Cloudflare ve çift piksel tespiti |
-| **Medya & Kanca Lab** | `MED` | Yerel PNG/JPG/WebP için TikTok/Reels/Shorts **9:16 Safe-Zone**, **YouTube 168×94 mobil okunabilirlik**, kontrast ölçümü + 7 platformluk **Kanca & Mobil Katlama Simülatörü** |
-| **Rakip Kıyas & Teklif** | `CMP` | Hedef siteyi 1–3 rakiple eşzamanlı kıyaslar ve tek tıkla sunuma hazır **Müşteri Teklif Raporu (HTML)** üretir |
-| **Platform Rehberi** | 10 Platform | YouTube, Instagram, TikTok, WhatsApp, Facebook, Telegram, X, LinkedIn, Reddit ve Google/AI Arama için güncel algoritma sinyalleri ve AI dağıtım promptları |
-| **AI & MCP Köprüsü** | MCP / CLI | `SocialWorkbench.exe mcp` (5 yerel MCP aracı) ve `SocialWorkbench.exe tara <url>` CLI köprüsü |
-
-## CLI & MCP Kullanımı
-
-```bash
-# Tam canlı site denetimi ve Teknik İngilizce AI İnceleme Dosyası
-SocialWorkbench.exe tara https://yalnizkodlamaci.com --ai-dossier rapor.md
-
-# Antigravity / Claude Code / Cursor için yerel MCP sunucusu
-SocialWorkbench.exe mcp
-```
-
-## Kurulum & Güncelleme
-
-- Resmî sayfa: https://yalnizkodlamaci.com/social-workbench.html
-- Otomatik Ed25519 imzalı güncelleme desteği ve **Royhult Launcher** entegrasyonu dahildir.
+1. **Komuta Merkezi:** 8 platformun bağlantı & niş durumu, yaklaşan kuyruk ve tek tıkla AI Bağlam Kartı.
+2. **Hesap Kasası:** Tüm hesaplarını, her platformun tek saf nişini, dilini (TR/EN), ürünlerini ve resmî API tokenlarını 1 kez yerel diskine kaydet; canlı bağlantı testi yap.
+3. **İçerik & Taktik Fabrikası:** 1 ham fikri seçtiğin platformlara kısa, AI-kokmayan taslak + otomatik UTM linki olarak böl; yerel kapaklarda `168×94` YouTube ve `9:16` TikTok/Reels/Hikâye Safe-Zone önizlemesi gör.
+4. **Otomasyon Kuyruğu:** Arka plan zamanlayıcısı (her 25 sn kontrol) zamanı gelen gönderi, hikâye (`STORIES`) ve videoları resmî API'lerle otomatik yayınlar (Telegram, X OAuth 1.0a, LinkedIn, Reddit, Facebook, Instagram, TikTok).
+5. **Canlı Hesap Analizi:** YouTube (son videolar & izlenme), Reddit (karma & son gönderiler), Telegram (üye sayısı), X, Facebook, Instagram ve TikTok'tan gerçek verileri çekip neyin tuttuğunu gör.
+6. **AI & MCP Köprüsü (`SocialWorkbench.exe mcp`):** Antigravity, Claude Code veya Cursor'a 7 yerel araç verir — AI bir daha sana *"hesabın ne, ürünün ne?"* diye sormadan doğrudan analiz yapıp otomasyon kuyruğuna gönderi/hikâye ekler.
