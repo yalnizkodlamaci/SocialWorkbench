@@ -1,14 +1,11 @@
-# Social Workbench v2
+# Social Workbench
 
-**8 Platform Hesap Kasası, AI-Kokmayan Taktik Fabrikası, Günlük Otomasyon Kuyruğu, Canlı Hesap Analizi ve Yerel AI MCP Merkezi.**
+Sosyal medya hesaplarını tek pencerede aç. Paylaştıklarının, sayılarının ve içeriklerinin defteri kendiliğinden tutulsun, yapay zekâ sırada ne deneyeceğini söylesin.
 
-**Social Workbench v2**, birden fazla platformu (YouTube, X, Telegram, TikTok, Facebook, Instagram, LinkedIn, Reddit) tek bir sade masaüstü uygulamasında bağlayıp her platformun **tek saf nişini** koruyarak büyümeni ve günlük paylaşım otomasyonunu yönetmeni sağlar.
+[Windows için indir](https://github.com/yalnizkodlamaci/SocialWorkbench/releases/latest/download/SocialWorkbench-Setup.exe) · [Tanıtım sayfası](https://yalnizkodlamaci.com/social-workbench.html)
 
-## 6 Sade Ekran
-
-1. **Komuta Merkezi:** 8 platformun bağlantı & niş durumu, yaklaşan kuyruk ve tek tıkla AI Bağlam Kartı.
-2. **Hesap Kasası:** Tüm hesaplarını, her platformun tek saf nişini, dilini (TR/EN), ürünlerini ve resmî API tokenlarını 1 kez yerel diskine kaydet; canlı bağlantı testi yap.
-3. **İçerik & Taktik Fabrikası:** 1 ham fikri seçtiğin platformlara kısa, AI-kokmayan taslak + otomatik UTM linki olarak böl; yerel kapaklarda `168×94` YouTube ve `9:16` TikTok/Reels/Hikâye Safe-Zone önizlemesi gör.
-4. **Otomasyon Kuyruğu:** Arka plan zamanlayıcısı (her 25 sn kontrol) zamanı gelen gönderi, hikâye (`STORIES`) ve videoları resmî API'lerle otomatik yayınlar (Telegram, X OAuth 1.0a, LinkedIn, Reddit, Facebook, Instagram, TikTok).
-5. **Canlı Hesap Analizi:** YouTube (son videolar & izlenme), Reddit (karma & son gönderiler), Telegram (üye sayısı), X, Facebook, Instagram ve TikTok'tan gerçek verileri çekip neyin tuttuğunu gör.
-6. **AI & MCP Köprüsü (`SocialWorkbench.exe mcp`):** Antigravity, Claude Code veya Cursor'a 7 yerel araç verir — AI bir daha sana *"hesabın ne, ürünün ne?"* diye sormadan doğrudan analiz yapıp otomasyon kuyruğuna gönderi/hikâye ekler.
+- **Siteler:** YouTube, X, Instagram, TikTok, LinkedIn, Reddit, Facebook ve Telegram uygulamanın içinde kendi sitesiyle açılır. Oturum bu bilgisayarda kalır. Paylaşımı kullanıcı kendisi yapar.
+- **Defter:** Kendi profiline girince ekrandaki gönderiler ve sayıları deftere yazılır. Konu, ilk an, müzik, özgün dosya ve notlar eklenir.
+- **Denemeler:** Bir şey denenir, tuttu mu tutmadı mı yazılır, öğrenilen kural olarak kalır.
+- **Yapay zekâ:** `social-workbench.exe mcp` defteri Claude, Cursor veya Antigravity'ye açar. Şifreye ve oturuma erişemez, paylaşım yapamaz.
+- **Obsidian:** Defter Belgeler içindeki `Sosyal Medya Defteri` klasörüne Markdown olarak da yazılır.
