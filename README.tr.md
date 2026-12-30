@@ -10,6 +10,8 @@ Sosyal medya sitelerini tek pencerede açan, ne paylaştığının ve nasıl git
 
 Kurulum dosyası imzalı değil, Windows ilk açılışta uyarı gösterebilir.
 
+**Sen de destek olmak istemez misin?** [Buradan başla](#sen-de-destek-ol).
+
 ## Ne yapar?
 
 - **Siteler:** YouTube, X, Instagram, TikTok, LinkedIn, Reddit, Facebook ve Telegram uygulamanın içinde olduğu gibi açılır. Bir kez giriş yaparsın, oturum bilgisayarında kalır.
@@ -52,6 +54,18 @@ Program `target\release\social-workbench.exe` olarak çıkar.
 | `cekirdek/muzik.js` | Müzik ölçümü |
 | `cekirdek/mcp.rs` | Yapay zekâ araçları |
 | `moduller/<ad>/modul.js` | Her biri bir ekran |
+
+## Sen de destek ol
+
+Bu programı buraya kadar tek kişi getirdi, yapılacak çok şey var. Kod yazman şart değil: kur, dene, bozulan yeri [bildir](https://github.com/yalnizkodlamaci/SocialWorkbench/issues).
+
+Kolay başlangıçlar:
+
+- **Bir siteyi düzelt.** Site görünümünü değiştirince sayılar okunmaz olur. Okuyan dosya `cekirdek/canli_web.js`.
+- **Çalışmayan siteyi bildir.** Hangi site, hangi sayfa, onu yaz.
+- **Arayüzü İngilizceye çevir.** Yazılar `moduller/*/modul.js` ve `arayuz/` içinde.
+
+Depoyu fork'la, değişikliğini yap, `cargo test` geçsin, pull request yolla. Büyük bir işse önce issue aç, aynı şeyi iki kişi yapmasın.
 
 ## Gizlilik
 

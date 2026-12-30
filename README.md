@@ -12,6 +12,8 @@ A Windows desktop app that opens your social media sites in one window and keeps
 
 The installer is not code signed, so Windows SmartScreen may warn you the first time.
 
+**Want to help?** [Here is where to start](#help-build-it).
+
 ## What it does
 
 - **Sites:** YouTube, X, Instagram, TikTok, LinkedIn, Reddit, Facebook and Telegram open inside the app as they are. You sign in once and the session stays on your computer.
@@ -54,6 +56,18 @@ Set `SOCIAL_WORKBENCH_DENEME` to an empty folder and the app and its tests leave
 | `cekirdek/muzik.js` | Music measurement |
 | `cekirdek/mcp.rs` | Tools for AI assistants |
 | `moduller/<name>/modul.js` | One screen each |
+
+## Help build it
+
+One person brought it this far, and there is plenty left to do. You don't have to write code: install it, try it, and [open an issue](https://github.com/yalnizkodlamaci/SocialWorkbench/issues) when something breaks.
+
+Good places to start:
+
+- **Fix a site.** When a site changes its layout, its numbers stop being read. The reader is `cekirdek/canli_web.js`.
+- **Tell which site stopped working.** Write the site and the page you were on.
+- **Translate the interface to English.** The texts are in `moduller/*/modul.js` and `arayuz/`.
+
+Fork the repository, make your change, check that `cargo test` passes and send a pull request. For something big, open an issue first so nobody does the same work twice.
 
 ## Privacy
 
