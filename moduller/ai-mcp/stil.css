@@ -1,0 +1,4 @@
+.am-ic { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.am-kart { max-width: 860px; border: 1px solid var(--cizgi); border-radius: 6px; padding: 14px 16px; display: grid; gap: 10px; }
+.am-bas { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.am-bas p { margin-top: 3px; line-height: 1.5; }

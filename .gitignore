@@ -1,0 +1,12 @@
+/target/
+/gen/
+/dagitim/
+/.cargo/
+*.exe
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+node_modules/

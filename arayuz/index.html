@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Social Workbench</title>
+  <link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<div id="kok">
+  <div class="titlebar">
+    <div class="tb-tabs">
+      <div class="tb-tab">
+        <svg class="tb-tab-logo" viewBox="0 0 256 256" aria-hidden="true">
+          <rect x="14" y="14" width="228" height="228" rx="52" fill="#170c02" stroke="#f59e0b" stroke-width="10"/>
+          <path d="M68 150 A66 66 0 0 1 68 106 M188 106 A66 66 0 0 1 188 150" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/>
+          <path d="M82 182 L114 148 L136 164 L178 108" fill="none" stroke="#fde68a" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="128" cy="128" r="14" fill="#fef08a"/>
+        </svg>
+        <span id="sekme">Social Workbench</span>
+      </div>
+    </div>
+    <div class="tb-drag" data-tauri-drag-region></div>
+    <div class="tb-controls">
+      <button type="button" class="tb-winbtn" id="winMin" title="Küçült" aria-label="Küçült">&#x2013;</button>
+      <button type="button" class="tb-winbtn" id="winMax" title="Ekranı kapla" aria-label="Ekranı kapla">&#x25A1;</button>
+      <button type="button" class="tb-winbtn close" id="winClose" title="Kapat" aria-label="Kapat">&#x2715;</button>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="marka">
+      <svg viewBox="0 0 256 256" aria-hidden="true">
+        <rect x="14" y="14" width="228" height="228" rx="52" fill="#1a0d02" stroke="#f59e0b" stroke-width="10"/>
+        <path d="M68 150 A66 66 0 0 1 68 106 M188 106 A66 66 0 0 1 188 150" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/>
+        <path d="M82 182 L114 148 L136 164 L178 108" fill="none" stroke="#fde68a" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="128" cy="128" r="14" fill="#fef08a"/>
+      </svg>
+      <span>Social Workbench</span>
+    </div>
+    <div id="ust"></div>
+    <div id="siteCubuk" hidden>
+      <button type="button" class="tus" data-is="geri" title="Geri" aria-label="Geri">&#x2190;</button>
+      <button type="button" class="tus" data-is="ileri" title="İleri" aria-label="İleri">&#x2192;</button>
+      <button type="button" class="tus" data-is="yenile" title="Sayfayı yenile">Yenile</button>
+      <button type="button" class="tus" data-is="ana" title="Sitenin ilk sayfası">Ana Sayfa</button>
+      <button type="button" class="tus ana" data-is="profil" title="Kendi gönderilerini açar; gördüğün sayılar deftere yazılır">Gönderilerim</button>
+      <span id="siteDurum" role="status"></span>
+      <button type="button" class="tus" id="siteCikis">Oturumu Kapat</button>
+    </div>
+  </header>
+
+  <div class="orta">
+    <nav id="menu" aria-label="Modüller"></nav>
+    <main id="sahne"></main>
+    <div id="site" hidden></div>
+  </div>
+
+  <footer class="statusbar">
+    <span id="ozet"></span>
+  </footer>
+</div>
+
+<div id="ipucu" hidden></div>
+<div id="bildirim" role="status" aria-live="polite"></div>
+
+<script type="module" src="/cekirdek/hatalar.js"></script>
+<script type="module" src="/cekirdek/cerceve.js"></script>
+</body>
+</html>
