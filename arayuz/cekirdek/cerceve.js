@@ -1,14 +1,14 @@
 // Uygulama çerçevesi: sol menü, içeride açılan siteler ve ortak defter verisi.
 import { $, depo, h, koy, simge } from './oge.js';
-import { bildir, sor } from './bilesen.js';
+import { bildir, duzMetin, kopyala, sor, tus } from './bilesen.js';
 import { kapat as ipucuKapat } from './bilgi.js';
 import { cagir } from './cagri.js';
 import { yut } from './hatalar.js';
 
 const pencere = window.__TAURI__.window.getCurrentWindow();
 const HARF = { youtube: 'YT', x: 'X', instagram: 'IG', tiktok: 'TT', linkedin: 'LI', reddit: 'RD', facebook: 'FB', telegram: 'TG' };
-const moduller = [], acilan = new Map(), dinleyen = new Set();
-let acik = null, kasa = null, sonKasa = '', sonDurum = '', durumSayac;
+const moduller = [], acilan = new Map(), dinleyen = new Set(), canliDinleyen = new Set();
+let acik = null, kasa = null, sonKasa = '', sonDurum = '', durumSayac, canli = { calisiyor: false }, acilanTaslak = '';
 
 const hesap = (id) => kasa?.hesaplar.find((x) => x.id === id);
 const siteMi = (id) => id in HARF;
@@ -55,12 +55,44 @@ function siteDurum(b) {
   if (b.yeni > 0 && b.platform === acik) { yenile().catch(yut); siteYaz(`${b.yeni} yeni gönderi deftere yazıldı.`, 'r-iyi'); }
 }
 
+/* ---------- Canlı okuma ve yapay zekânın taslağı ---------- */
+// Profiller okunurken ne okunduğu her ekranda görünür ve oradan durdurulur.
+function canliYaz(d) {
+  canli = d; $('canli').hidden = !d.calisiyor;
+  if (d.calisiyor) koy($('canli'), h('i'), h('span', {}, `${d.ai ? 'Yapay zekâ istedi: ' : ''}${d.metin}${d.toplam > 1 ? ` (${Math.min(d.biten + 1, d.toplam)}/${d.toplam})` : ''}`), tus('Durdur', () => cagir('canli_dur').catch(yut), { className: 'kucuk' }));
+  for (const f of canliDinleyen) f(d);
+}
+
+// Taslak sitenin kendi yazma ekranında durur. Buradaki onay yalnızca metnin onayıdır; Paylaş'a sitede kullanıcı basar.
+function taslakYaz(t) {
+  const kutu = $('taslak'), bekliyor = t?.durum === 'bekliyor';
+  kutu.hidden = !t || t.durum === 'iptal';
+  if (kutu.hidden) return;
+  const karar = (k) => cagir('taslak_karar', [t.id, k]).catch((e) => bildir(e.message, true));
+  const metin = duzMetin(t.metin, t.platform === 'reddit'), yapistir = t.yontem !== 'adres' && t.yazildi !== true;
+  const nerede = t.yontem === 'adres' ? 'Metin sitenin yazma ekranında hazır.' : t.yazildi ? 'Metin yorum kutusunda hazır.' : t.yontem === 'kutu' && t.yazildi == null ? 'Metin yorum kutusuna yazılıyor.' : 'Bu site hazır metin almıyor, metni kopyalayıp yapıştır.';
+  const git = () => { acilanTaslak = t.id; ac(t.platform, t.adres); }, kendiliginden = bekliyor && t.acilsin && acilanTaslak !== t.id;
+  if (kendiliginden) acilanTaslak = t.id;
+  koy(kutu,
+    h('div', {}, h('h2', {}, bekliyor ? `Yapay zekâ ${t.ad} için ${t.url && t.platform !== 'reddit' ? 'bir yorum' : 'bir gönderi'} hazırladı` : 'Onayladın. Şimdi sitedeki Paylaş düğmesine sen bas.'),
+      h('div', { className: 'ts-metin' }, metin), h('p', { className: 'soluk' }, bekliyor ? `${nerede} Onaylamadan paylaşılmaz.` : nerede)),
+    h('div', { className: 'ts-tus' },
+      h('div', {}, bekliyor ? [tus('İptal', () => karar('iptal')), tus('Onayla', async () => { if (yapistir) await kopyala(metin, 'Metin'); karar('onaylandi'); }, { className: 'ana' })]
+        : [tus('Kapat', () => karar('kapat')), tus('Paylaştım', () => karar('paylastim'), { className: 'ana', title: 'Kuyrukta bekliyorsa yayınlandı olarak işaretlenir' })]),
+      h('div', {}, acilanTaslak !== t.id && tus('Yazma Ekranını Aç', git, { className: 'kucuk', title: 'O sitede yazdığın bir şey vardı, silinmesin diye kendiliğinden açılmadı' }),
+        (yapistir || !bekliyor) && tus('Metni Kopyala', () => kopyala(metin, 'Metin'), { className: 'kucuk' }),
+        t.ilk_yorum && tus('İlk Yorumu Kopyala', () => kopyala(duzMetin(t.ilk_yorum, t.platform === 'reddit'), 'İlk yorum'), { className: 'kucuk' }),
+        t.dosya && tus('Dosyayı Göster', () => cagir('dosya_goster', t.dosya).catch((e) => bildir(e.message, true)), { className: 'kucuk' }))));
+  if (kendiliginden) git();
+}
+
 /* ---------- Menü ve ekranlar ---------- */
 function takim(m) {
   return {
     cagir, yenile, ac, sor, gecen,
     kasa: () => kasa, hesap,
     dinle: (f) => dinleyen.add(f),
+    canli: () => canli, canliDinle: (f) => canliDinleyen.add(f),
     al: (k, yoksa) => depo.al(`${m.id}:${k}`, yoksa),
     yaz: (k, v) => depo.yaz(`${m.id}:${k}`, v),
   };
@@ -116,6 +148,8 @@ async function basla() {
   await listen('site_durum', ({ payload }) => siteDurum(payload));
   await listen('site_hata', ({ payload }) => siteYaz(String(payload), 'r-kritik', 8000));
   await listen('kasa_degisti', () => yenile().catch(yut));
+  await listen('canli_durum', ({ payload }) => { canliYaz(payload); if (!payload.calisiyor) yenile().catch(yut); });
+  await listen('taslak', ({ payload }) => taslakYaz(payload));
 
   for (const o of ['dragover', 'drop']) document.addEventListener(o, (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea') && !String(getSelection())) e.preventDefault(); });

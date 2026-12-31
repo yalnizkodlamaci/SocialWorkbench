@@ -3,16 +3,23 @@ import { adet, h, koy } from '/cekirdek/oge.js';
 import { bildir, bosDurum, giris, kopyala, parcali, tus } from '/cekirdek/bilesen.js';
 
 const DURUM = { iyi: 'İyi gitti', orta: 'Normal', zayif: 'Zayıf kaldı', yeni: 'Yeni', belirsiz: '' };
-const SOYLE = 'Social Workbench defterime bak. Videolarımı aç, her birine karne yaz: açılışta, çizimde, müzikte, yazıda tam olarak ne olmamış, nasıl düzelir. Nerede eksiğiz listesini güncelle, denemelerin sonucunu işle.';
+const ENGEL = { reddit: 'Filtrede', automod_filtered: 'Bekletiliyor' };
+// Yenilemede okunamayan profilin nedeni, kullanıcıya söylendiği gibi.
+const OLMADI = { oturum_kapali: 'oturumu kapanmış, siteyi açıp giriş yap', baska_hesap: 'sitede başka hesap açık', profil_bilinmiyor: 'sitede bir kez kendi profiline gir', durduruldu: 'durduruldu', okunamadi: 'sayılar görünmedi, siteyi açıp bak' };
+const SOYLE = 'Social Workbench\'te profillerimi yenile, sonra defterime bak. Videolarımı aç, her birine karne yaz: açılışta, çizimde, müzikte, yazıda tam olarak ne olmamış, nasıl düzelir. Nerede eksiğiz listesini güncelle, denemelerin sonucunu işle.';
 const NOT = { iyi: ['✓', 'İyi'], orta: ['~', 'Orta'], kotu: ['✕', 'Olmamış'], bilgi: ['♪', 'Bilgi'] };
 const gun = (z) => (z ? new Date(z).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Tarihi görünmüyor');
 const kisa = (n) => (n >= 10000 ? `${(n / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} B` : adet(n));
 const hataYaz = (e) => bildir(e.message, true);
+const GUN = 1440;
+// Son okumanın yaşı: bir günü geçen sayı güncel sayılmaz.
+const yas = (z) => { const d = (Date.now() - z) / 60000; return !z ? 'hiç okunmadı' : d < 1 ? 'az önce' : d < 60 ? `${Math.floor(d)} dk önce` : d < GUN ? `${Math.floor(d / 60)} saat önce` : `${Math.floor(d / GUN)} gün önce — güncel değil`; };
+const yasYaz = (e) => { const z = Number(e.dataset.z); e.textContent = yas(z); e.classList.toggle('bayat', Date.now() - z >= GUN * 60000); return e; };
 
-// Sayının zaman içindeki çizgisi. Tek ölçümde çizgi olmaz.
+// Sayının zaman içindeki çizgisi. Tek ölçümde ya da birkaç dakika arayla okunanlarda çizgi olmaz.
 function cizgi(olcum, olcu) {
   const l = olcum.filter((o) => o[olcu] != null);
-  if (l.length < 2) return null;
+  if (l.length < 2 || l.at(-1).z - l[0].z < 3600e3) return null;
   const NS = 'http://www.w3.org/2000/svg', el = (ad, o) => { const e = document.createElementNS(NS, ad); for (const k in o) e.setAttribute(k, o[k]); return e; };
   const [z0, z1] = [l[0].z, l.at(-1).z], ust = Math.max(...l.map((o) => o[olcu]), 1), alt = Math.min(...l.map((o) => o[olcu]));
   const x = (o) => 6 + ((o.z - z0) / (z1 - z0 || 1)) * 388, y = (o) => 74 - ((o[olcu] - alt) / (ust - alt || 1)) * 62;
@@ -50,8 +57,25 @@ export default {
     const sec = (url) => { secili = url; k.yaz('secili', url); ciz(true); };
 
     const hepsi = () => k.kasa().hesaplar.flatMap((x) => x.istatistik.gonderiler.map((g) => ({ ...g, p: x.id, ad: x.ad })));
-    const sayilar = (g) => [[g.izlenme, 'izlenme'], [g.begeni, g.p === 'reddit' ? 'puan' : 'beğeni'], [g.yorum, 'yorum'], [g.paylasim, 'paylaşım']].filter(([n]) => n != null);
-    const etiket = (g) => DURUM[g.d.durum] && h('span', { className: `df-d ${g.d.durum}` }, DURUM[g.d.durum]);
+    // Gösterim aynı kişiyi yeniden sayar, tekil üye saymaz; ikisi yan yana durur.
+    const sayilar = (g) => [[g.izlenme, g.p === 'linkedin' ? 'gösterim' : 'izlenme'], [g.erisim, g.p === 'linkedin' ? 'tekil üye' : 'tekil kişi'], [g.begeni, g.p === 'reddit' ? 'puan' : 'beğeni'], [g.yorum, 'yorum'], [g.paylasim, 'paylaşım'], [g.kaydetme, 'kaydetme']].filter(([n]) => n != null);
+    const etiket = (g) => g.engel ? h('span', { className: 'df-d engel', title: g.d.engel }, ENGEL[g.engel] ?? 'Kaldırıldı') : DURUM[g.d.durum] && h('span', { className: `df-d ${g.d.durum}` }, DURUM[g.d.durum]);
+    const zamanEl = (z) => yasYaz(h('span', { className: 'df-yas', 'data-z': z ?? 0, title: 'Sayıların son okunduğu an' }));
+
+    /* ---------- Profilleri yenileme ---------- */
+    const yenileTus = tus('Tüm Profilleri Yenile', () => yenile([]), { className: 'ana', title: 'Bağlı hesaplarının kendi sayfalarını sırayla okur' });
+    async function yenile(liste) {
+      try {
+        const { platformlar: l } = await k.cagir('canli_yenile', liste), olmayan = l.filter((p) => p.durum !== 'okundu');
+        await k.yenile();
+        bildir([l.length > olmayan.length && `${l.length - olmayan.length} profil yenilendi.`, ...olmayan.map((p) => `${p.ad}: ${OLMADI[p.durum] ?? 'okunamadı'}.`)].filter(Boolean).join(' ') || 'Bağlı hesap yok. Soldan bir siteye girip giriş yap.', olmayan.length > 0);
+      } catch (e) { hataYaz(e); }
+    }
+    function canliCiz(d) {
+      yenileTus.disabled = d.calisiyor; yenileTus.setAttribute('aria-busy', String(d.calisiyor));
+      yenileTus.textContent = d.calisiyor ? (d.toplam > 1 ? `Okunuyor ${Math.min(d.biten + 1, d.toplam)}/${d.toplam}` : 'Okunuyor') : 'Tüm Profilleri Yenile';
+      for (const e of sagEl.querySelectorAll('[data-yenile]')) e.disabled = d.calisiyor;
+    }
     function gorunen() {
       const l = hepsi().filter((g) => !platform || g.p === platform), d = sira.deger();
       if (d === 'yeni') return l.sort((a, b) => (b.d.tarih ?? 0) - (a.d.tarih ?? 0));
@@ -63,14 +87,14 @@ export default {
       const l = k.kasa().hesaplar.filter((x) => x.istatistik.gonderiler.length || x.istatistik.takipci != null), takip = (x) => (x.id === 'reddit' ? 'karma' : /youtube|telegram/.test(x.id) ? 'abone' : 'takipçi');
       if (platform && !l.some((x) => x.id === platform)) platform = '';
       koy(suzgec, [{ id: '', ad: 'Hepsi' }, ...l].map((x) => h('button', { type: 'button', className: platform === x.id ? 'secili' : '', 'aria-pressed': String(platform === x.id), onclick: () => { platform = x.id; k.yaz('platform', platform); sec(null); } },
-        h('b', {}, x.ad), x.istatistik?.takipci != null && h('span', {}, `${kisa(x.istatistik.takipci)} ${takip(x)}`))));
+        h('b', {}, x.ad), x.istatistik?.takipci != null && h('span', {}, `${kisa(x.istatistik.takipci)} ${takip(x)}`), x.id && zamanEl(x.istatistik.zaman))));
     }
     function listeCiz() {
       const l = gorunen();
       koy(listeEl, l.length ? l.map((g) => h('button', { type: 'button', className: `df-satir${g.url === secili ? ' secili' : ''}`, onclick: () => sec(g.url) },
         h('span', { className: 'df-ust' }, h('span', {}, `${g.ad} · ${gun(g.d.tarih)}`), etiket(g), g.ai.neden && h('span', { className: 'df-d not', title: 'Yapay zekâ notu var' }, 'Not')),
         h('span', { className: 'df-metin' }, g.baslik || 'Yazısız gönderi'),
-        h('span', { className: 'df-sayi' }, sayilar(g).slice(0, 3).map(([n, a]) => h('span', {}, h('b', {}, kisa(n)), ` ${a}`)))))
+        h('span', { className: 'df-sayi' }, sayilar(g).slice(0, 4).map(([n, a]) => h('span', {}, h('b', {}, kisa(n)), ` ${a}`)))))
         : h('div', { className: 'kaplar df-bos' }, sira.deger() === 'yeni' ? bosDurum('Defter boş', 'Soldan bir siteye girip kendi profilini aç. Gördüğün gönderiler buraya yazılır.') : bosDurum('Sıralamak için sayılar küçük', 'İzlenmesi ya da beğenisi görünen gönderiler çoğaldıkça iyi ve zayıf olan ayrılır.')));
     }
 
@@ -87,7 +111,10 @@ export default {
       const l = k.kasa().kayitlar.filter((x) => !platform || !x.platform || x.platform === platform), deneme = l.filter((x) => x.tur === 'deneme'), acik = deneme.filter((x) => x.durum === 'acik'), biten = deneme.filter((x) => x.durum !== 'acik'), kural = l.filter((x) => x.tur === 'kural'), eksik = l.filter((x) => x.tur === 'eksik');
       const bolum = (ad, ...icerik) => h('section', {}, h('h2', {}, ad), icerik), ul = (l2) => h('ul', { className: 'df-kayit' }, l2.map(kayitSatir));
       const tg = k.hesap('telegram'), kanalYaz = (a) => k.cagir('kanallar_yaz', a).then(k.yenile).then(() => k.cagir('kanallari_oku')).then(k.yenile).catch(hataYaz);
+      const hs = platform && k.hesap(platform), ka = hs?.karma, gunluk = ka?.acilis && Math.floor((Date.now() - ka.acilis) / 86400000);
       return [
+        hs && h('div', { className: 'df-okuma' }, h('span', { className: 'soluk' }, 'Son okuma: '), zamanEl(hs.istatistik.zaman), tus('Şimdi Yenile', () => yenile([platform]), { className: 'kucuk', 'data-yenile': '', disabled: k.canli().calisiyor })),
+        ka && bolum('Reddit hesabın', h('div', { className: 'df-buyuk' }, [[ka.toplam, 'toplam karma'], [ka.yorum, 'yorum karması'], [ka.gonderi, 'gönderi karması'], gunluk != null && [gunluk, 'günlük hesap']].filter(Boolean).map(([n, a]) => h('div', {}, h('b', {}, adet(n)), h('span', {}, a))))),
         eksik.length > 0 && bolum('Nerede eksiğiz', h('ol', { className: 'df-eksik' }, eksik.map((x) => h('li', {}, h('p', { className: 'sec' }, !platform && h('span', { className: 'soluk' }, `${k.hesap(x.platform)?.ad}: `), h('b', {}, x.metin)), h('p', { className: 'soluk sec' }, x.neden))))),
         bolum('Sırada ne deneyelim', acik.length ? ul(acik) : h('p', { className: 'soluk' }, 'Açık deneme yok. Yapay zekâya sorunca buraya yazar, sen de ekleyebilirsin.'), girisSatir('Denemek istediğin bir şey yaz, Enter\'a bas', (v) => is('deneme_ekle', [platform, v]))),
         kural.length > 0 && bolum('Öğrendiklerimiz', ul(kural)),
@@ -109,8 +136,9 @@ export default {
         h('div', { className: 'df-ust' }, h('span', {}, `${g.ad} · ${gun(g.d.tarih)}`), etiket(g)),
         h('p', { className: 'df-yazi sec' }, g.baslik || 'Yazısız gönderi'),
         h('div', { className: 'df-buyuk' }, sayilar(g).map(([n, a]) => h('div', {}, h('b', {}, adet(n)), h('span', {}, a))), kat != null && h('div', {}, h('b', { className: kat >= 1.5 ? 'r-iyi' : kat <= 0.6 ? 'r-orta' : '' }, `${kat.toLocaleString('tr-TR')} kat`), h('span', {}, 'ortalamana göre'))),
-        cz && h('div', {}, cz, h('p', { className: 'soluk' }, `${gun(g.olcum[0].z)} tarihinden beri ${fark >= 0 ? '+' : ''}${adet(fark)} ${olcu === 'i' ? 'izlenme' : 'beğeni'}`)),
+        cz && h('div', {}, cz, h('p', { className: 'soluk' }, `${gun(g.olcum[0].z)} tarihinden beri ${fark >= 0 ? '+' : ''}${adet(fark)} ${olcu === 'i' ? (g.p === 'linkedin' ? 'gösterim' : 'izlenme') : 'beğeni'}`)),
         (g.ses || (g.p === 'instagram' && g.url.includes('/reel/'))) && h('section', {}, h('h2', {}, 'Müzik videoda nasıl durmuş'), g.ses ? [(g.icerik.muzik || g.muzik) && h('p', { className: 'soluk' }, g.icerik.muzik || g.muzik), dalga(g.ses), satirlar(g.d.ses ?? []), g.ses.sarki_bas == null && !g.ses.sessiz && g.muzik && h('div', { className: 'df-tus' }, tus('Şarkının Yerini Bul', () => k.ac('youtube', `https://www.youtube.com/results?search_query=${encodeURIComponent(g.muzik.replace(/[•·]/g, ' '))}`), { className: 'kucuk' }), h('span', { className: 'soluk' }, 'YouTube\'da şarkıyı oynat, senin parçan gelince saniyesini yazar.'))] : h('p', { className: 'soluk' }, 'Sitede Aç\'a bas, video bir kez baştan sona oynasın. Müziği arkada kendisi ölçer, ses açık olmasa da olur.')),
+        g.yorumlar?.length > 0 && h('section', {}, h('h2', {}, 'Son yorumlar'), h('ul', { className: 'df-kayit' }, g.yorumlar.map((y) => h('li', {}, h('div', { className: 'uzar' }, h('p', { className: 'sec' }, h('b', {}, y.kim), ` ${y.metin}`), (y.tarih || y.begeni > 0) && h('small', {}, [y.tarih && gun(y.tarih), y.begeni > 0 && `${adet(y.begeni)} beğeni`].filter(Boolean).join(' · '))))))),
         g.ai.karne?.length > 0 && h('section', {}, h('h2', {}, 'Karne'), satirlar(g.ai.karne)),
         h('section', {}, h('h2', {}, 'Neden böyle gitti'), h('p', { className: g.ai.neden ? 'sec' : 'soluk' }, g.ai.neden || 'Yapay zekâ henüz bakmadı.'),
           g.ai.dene && h('p', { className: 'df-dene sec' }, h('b', {}, 'Sonrakinde dene: '), g.ai.dene), g.d.bak.length > 0 && h('ul', { className: 'df-bak' }, g.d.bak.map((b) => h('li', {}, b)))),
@@ -122,7 +150,7 @@ export default {
     }
 
     function sagCiz(zorla) {
-      const g = secili ? hepsi().find((x) => x.url === secili) : null, s = JSON.stringify(g ?? [platform, k.kasa().kayitlar, k.hesap('telegram').kanallar]);
+      const g = secili ? hepsi().find((x) => x.url === secili) : null, s = JSON.stringify(g ?? [platform, k.kasa().kayitlar, k.hesap('telegram').kanallar, platform && [k.hesap(platform)?.istatistik.zaman, k.hesap(platform)?.karma]]);
       if (s === sonSag || (zorla !== true && sagEl.contains(document.activeElement) && document.activeElement.matches('input, textarea'))) return;
       const ayni = sagEl.dataset.url === String(g?.url); sonSag = s; sagEl.dataset.url = String(g?.url);
       koy(sagEl, g ? ayrinti(g) : genel()); if (!ayni) sagEl.scrollTop = 0;
@@ -133,8 +161,10 @@ export default {
       sagCiz(zorla);
     }
     k.dinle(ciz); ciz();
+    k.canliDinle(canliCiz); canliCiz(k.canli());
+    setInterval(() => { for (const e of [suzgec, sagEl]) e.querySelectorAll('.df-yas').forEach(yasYaz); }, 20000);
     return {
-      ust: [h('div', { className: 'bosluk' }), tus('Defter Klasörü', () => k.cagir('defter_klasoru').catch(hataYaz), { title: 'Obsidian\'da da açabileceğin kopya' })],
+      ust: [h('div', { className: 'bosluk' }), yenileTus, tus('Defter Klasörü', () => k.cagir('defter_klasoru').catch(hataYaz), { title: 'Obsidian\'da da açabileceğin kopya' })],
       govde: h('div', { className: 'df' }, h('div', { className: 'df-sol' }, suzgec, h('div', { className: 'df-sira' }, sira), listeEl), sagEl),
     };
   },

@@ -1,6 +1,6 @@
 [package]
 name = "social-workbench"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/yalnizkodlamaci/SocialWorkbench"
@@ -34,6 +34,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_Graphics_Gdi",
   "Win32_Graphics_GdiPlus",
   "Win32_Networking_WinSock",
+  "Win32_Security_Cryptography",
   "Win32_System_Console",
   "Win32_System_JobObjects",
   "Win32_System_LibraryLoader",

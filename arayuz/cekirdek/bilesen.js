@@ -76,6 +76,14 @@ export const hataDurumu = (e) => h('div', { className: 'bos hata', role: 'alert'
 export const bilgiSatiri = (ad, deger) => h('div', { className: 'bilgi-satir' }, h('span', {}, ad), h('span', {}, deger));
 export const serit = (liste) => h('div', { className: 'serit' }, liste.map(([ad, d, sinif]) => h('div', {}, h('span', {}, ad), h('b', { className: d === 0 ? 'sifir' : sinif ?? '', title: String(d) }, typeof d === 'number' ? d.toLocaleString('tr-TR') : d))));
 
+/** Sitelere yapıştırınca kod bloğuna dönüşmeyen metin: kod çiti, satır başı boşluğu ve görünmez işaretler atılır.
+ *  `isaretli`: yapıştırılacak yer `**kalın**` gibi işaretleri anlıyor (Reddit), öyleyse onlar kalır. */
+export function duzMetin(s, isaretli = false) {
+  let m = String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u00a0\u202f]/g, ' ').replace(/[\u200b\u2060\ufeff]/g, '').replace(/^[ \t]*(```|~~~).*\n?/gm, '').replace(/^(?: {4,}|\t+) */gm, '');
+  if (!isaretli) m = m.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^#{1,6} +/gm, '').replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1 $2');
+  return m.trim();
+}
+
 export async function kopyala(metin, ad = 'Metin') {
   try { await navigator.clipboard.writeText(metin); bildir(`${ad} panoya kopyalandı.`); } catch { bildir('Panoya kopyalanamadı.', true); }
 }

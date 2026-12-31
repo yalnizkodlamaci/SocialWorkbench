@@ -1,19 +1,20 @@
 //! Siteler: her platform uygulamanın içinde kendi penceresinde, kullanıcının kendi oturumuyla açılır.
 //! - Oturum bu bilgisayardaki `web-oturum` klasöründe kalır; şifre ve çerez değerleri okunmaz.
-//! - Uygulama sitede kendiliğinden gezmez, tıklamaz, yazmaz. Kullanıcı kendi profilindeyken ekranda
-//!   duran gönderi ve sayıları deftere geçirir (`canli_web.js`), oynayan Reel'inin müziğini ölçer (`muzik.js`).
-//! - Tek istisna Telegram kanalının herkese açık web sayfasıdır; oturumsuz okunur.
+//! - Kullanıcı kendi profilindeyken ekranda duran gönderi ve sayıları deftere geçirir (`canli_web.js`),
+//!   oynayan Reel'inin müziğini ölçer (`muzik.js`). Site penceresinde kendiliğinden gezmez, tıklamaz.
+//! - Profilleri sırayla açıp okuyan ayrı pencere `okuyucu.rs`, yapay zekânın taslağı `taslak.rs` içindedir.
 
 use crate::{
     hata::{Hata, Sonuc},
-    kasa::{self, Gonderi, Hesap, Kanal, KasaVeri},
+    kasa::{self, Gonderi, Hesap, Kanal, Karma, KasaVeri},
+    taslak,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     sync::{
         Mutex,
-        atomic::{AtomicU8, Ordering},
+        atomic::{AtomicU8, AtomicU32, Ordering},
     },
     time::Duration,
 };
@@ -23,8 +24,12 @@ use tauri::{
 };
 use url::Url;
 
-const OKUYUCU: &str = "okuyucu";
-const TARA_JS: &str = concat!(include_str!("muzik.js"), include_str!("canli_web.js"));
+pub const OKUYUCU: &str = "okuyucu";
+/// Yorum ve analiz okuyan parçalar; tarama da bunları kullanır.
+pub const OKUMA_JS: &str = include_str!("okuma.js");
+const TARA_JS: &str = concat!(include_str!("muzik.js"), include_str!("okuma.js"), include_str!("canli_web.js"));
+/// Okuyucu pencerede video oynatılmaz: ses çıkmasın, kullanıcının kendi izlenmesi şişmesin.
+const OKUYUCU_JS: &str = "HTMLMediaElement.prototype.play=function(){return Promise.reject(new DOMException('','NotAllowedError'))};document.addEventListener('play',function(e){e.target.pause()},true);";
 /// Oturum düştü demeden önce art arda kaç taramada çıkış görülmeli.
 const CIKIS_ESIK: u8 = 2;
 
@@ -33,8 +38,8 @@ static ACIK: Mutex<Option<String>> = Mutex::new(None);
 /// Oturumu kapatılan, tarayıcı deposu da silinecek platform (Telegram çerez kullanmaz).
 static TEMIZLENECEK: Mutex<Option<String>> = Mutex::new(None);
 static CIKIS: AtomicU8 = AtomicU8::new(0);
-/// Okuyucunun açık sayfada bulduğu gönderi sayısı.
-static BULUNAN: AtomicU8 = AtomicU8::new(0);
+/// Okuyucu pencerede açılan sayfa sayısı. Artınca eski sayfa gitmiş, yenisi gelmiştir.
+pub static OKUYUCU_SAYFA: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Deserialize, Clone, Copy)]
 pub struct Konum {
@@ -53,38 +58,41 @@ pub struct Ac {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-struct Sarki {
+pub struct Sarki {
     url: String,
     bas: f64,
     tam: f64,
 }
 
+/// Bir taramada sayfada görülen.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-struct Anlik {
+pub struct Anlik {
     p: String,
-    ok: bool,
+    pub ok: bool,
     /// Sayfa kesin olarak "giriş yapılmamış" diyor (yükleniyor değil).
-    cikis: bool,
-    u: String,
+    pub cikis: bool,
+    pub u: String,
     url: String,
     bio: String,
-    takipci: Option<u64>,
+    pub takipci: Option<u64>,
     resim: String,
-    gonderiler: Vec<Gonderi>,
+    pub gonderiler: Vec<Gonderi>,
     /// Herkese açık olmayan videolar: defterde varsa silinir, hiç gösterilmez.
     gizli: Vec<String>,
     /// Bu sayfadaki gönderilerden yalnızca defterde olanlar güncellenir (X'te cevaplar da burada görünür).
     yalniz_bilinen: bool,
     /// Telegram kanalının herkese açık sayfası.
-    kanal: Option<Kanal>,
+    pub kanal: Option<Kanal>,
+    /// Reddit karması ve hesabın yaşı.
+    karma: Option<Karma>,
     /// YouTube'da oynayan şarkıda bulunan Reel parçaları.
     sarkilar: Vec<Sarki>,
     /// Okunamayan sayfanın yapısı; yalnızca bu bilgisayarda `okuma-tani.txt` dosyasına yazılır.
     tani: String,
 }
 
-fn adres(ham: &str) -> Sonuc<Url> {
+pub fn adres(ham: &str) -> Sonuc<Url> {
     let u = Url::parse(ham.trim()).map_err(|_| Hata::yeni("adres", "Geçersiz adres."))?;
     if u.scheme() != "https" {
         return Err(Hata::yeni("adres", "Yalnızca https adresleri açılır."));
@@ -112,7 +120,7 @@ pub fn platform_bul(url_str: &str) -> Option<&'static str> {
 }
 
 /// Sitenin ilk sayfası; oturum yoksa site kendi giriş ekranını gösterir.
-fn ana_sayfa(id: &str) -> Option<&'static str> {
+pub fn ana_sayfa(id: &str) -> Option<&'static str> {
     Some(match id {
         "youtube" => "https://studio.youtube.com/",
         "x" => "https://x.com/home",
@@ -127,7 +135,7 @@ fn ana_sayfa(id: &str) -> Option<&'static str> {
 }
 
 /// Kendi gönderilerinin sayılarıyla göründüğü sayfa.
-fn profil_sayfasi(h: &Hesap) -> Option<String> {
+pub fn profil_sayfasi(h: &Hesap) -> Option<String> {
     let k = h.profil_url.trim_end_matches('/');
     Some(match h.id.as_str() {
         "linkedin" if k.is_empty() => "https://www.linkedin.com/in/me/".into(),
@@ -188,7 +196,10 @@ fn anlik_isle(k: &mut KasaVeri, a: &Anlik, acik: Option<&str>, cikis_kesin: bool
     }
     resim_isle(h, &a.resim);
     h.istatistik.gonderiler.retain(|g| !a.gizli.contains(&g.url));
-    let l: Vec<Gonderi> = a.gonderiler.iter().filter(|g| !a.yalniz_bilinen || once.istatistik.gonderiler.iter().any(|e| e.url == g.url)).cloned().collect();
+    if a.karma.is_some() {
+        h.karma = a.karma.clone();
+    }
+    let l: Vec<Gonderi> = a.gonderiler.iter().filter(|g| !a.yalniz_bilinen || once.istatistik.gonderiler.iter().any(|e| kasa::ayni_gonderi(&e.url, &g.url))).cloned().collect();
     h.istatistik_ekle(a.takipci, &a.bio, &l);
     let yeni = h.istatistik.gonderiler.len().saturating_sub(once.istatistik.gonderiler.len());
     if a.takipci.is_some() || !a.gonderiler.is_empty() {
@@ -215,10 +226,12 @@ fn kanal_isle(h: &mut Hesap, o: &Kanal, a: &Anlik) -> Option<(Value, bool)> {
     }
     let toplam = h.kanallar.iter().map(|k| k.abone).sum::<Option<u64>>();
     h.istatistik_ekle(toplam, "", &a.gonderiler);
-    let degisti = once != *h;
-    if degisti {
-        h.istatistik.zaman = kasa::simdi_ms();
+    // Sayı değişmese de okunduğu an yazılır; yoksa taze okuma bayat görünür.
+    let z = kasa::simdi_ms();
+    if once != *h || z.saturating_sub(h.istatistik.zaman) > 60_000 {
+        h.istatistik.zaman = z;
     }
+    let degisti = once != *h;
     Some((json!({ "platform": h.id, "ad": h.ad, "ok": true, "kanal": o.ad }), degisti))
 }
 
@@ -229,87 +242,114 @@ pub fn kanal_adi(ham: &str) -> Sonuc<String> {
     if uygun { Ok(s.to_string()) } else { Err(Hata::yeni("kanal", format!("Kanal adı uygun değil: {ham}. Örnek: @kanaladi"))) }
 }
 
-fn tara_webview(app: &AppHandle, wv: &Webview) {
-    let (app, kol) = (app.clone(), wv.clone());
+/// Sayfada betiği çalıştırır, dönen yazıyı bekler. Sayfa o sırada değişirse cevap gelmez.
+pub async fn calistir(wv: &Webview, js: String) -> Option<String> {
+    let (yolla, al) = tokio::sync::oneshot::channel();
+    let yolla = Mutex::new(Some(yolla));
+    wv.eval_with_callback(js, move |ham| {
+        if let Some(y) = yolla.lock().unwrap().take() {
+            let _ = y.send(ham);
+        }
+    })
+    .ok()?;
+    let ham = tokio::time::timeout(Duration::from_secs(5), al).await.ok()?.ok()?;
+    serde_json::from_str(&ham).ok()
+}
+
+/// Açık sayfayı bir kez okur.
+pub async fn tara_bir(wv: &Webview) -> Option<Anlik> {
+    let asil = || wv.url().ok().and_then(|u| platform_bul(u.as_str()));
+    let (p, k) = (asil()?, kasa::yukle());
+    let ben = k.hesaplar.iter().find(|h| h.id == p).map(|h| h.kullanici.trim_start_matches("u/").trim_start_matches('@').to_string()).unwrap_or_default();
     // Şarkının yeri aranacak Reel'ler yalnızca YouTube'da bir video açıkken verilir.
-    let izler = if wv.url().is_ok_and(|u| platform_bul(u.as_str()) == Some("youtube") && u.path() == "/watch") {
-        let l: Vec<Value> = kasa::yukle().hesaplar.iter().flat_map(|h| &h.istatistik.gonderiler).filter_map(|g| g.ses.as_ref().filter(|s| s.sarki_bas.is_none() && !s.iz.is_empty()).map(|s| json!({ "url": g.url, "iz": s.iz }))).take(20).collect();
+    let izler = if p == "youtube" && wv.url().is_ok_and(|u| u.path() == "/watch") {
+        let l: Vec<Value> = k.hesaplar.iter().flat_map(|h| &h.istatistik.gonderiler).filter_map(|g| g.ses.as_ref().filter(|s| s.sarki_bas.is_none() && !s.iz.is_empty()).map(|s| json!({ "url": g.url, "iz": s.iz }))).take(20).collect();
         format!("window.__sw_izler={};", json!(l))
     } else {
         String::new()
     };
-    let _ = wv.eval_with_callback(format!("{izler}{TARA_JS}"), move |ham| {
-        let Some(a) = serde_json::from_str::<String>(&ham).ok().and_then(|s| serde_json::from_str::<Anlik>(&s).ok()) else {
-            return;
-        };
-        // Sayfa kendini başka platform gibi gösteremesin: asıl adres esas alınır.
-        if kol.url().ok().and_then(|u| platform_bul(u.as_str())) != Some(a.p.as_str()) {
-            return;
+    let s = calistir(wv, format!("window.__sw_ben={};window.__sw_okuyucu={};{izler}{TARA_JS}", json!(ben), wv.label() == OKUYUCU)).await?;
+    // Sayfa kendini başka platform gibi gösteremesin: asıl adres esas alınır.
+    serde_json::from_str::<Anlik>(&s).ok().filter(|a| asil() == Some(a.p.as_str()))
+}
+
+/// Taramayı deftere geçirir ve ekrana haber verir. `kesin`: çıkış bir an için değil, gerçekten görüldü.
+pub fn isle(app: &AppHandle, a: &Anlik, acik: Option<&str>, kesin: bool) {
+    if !a.tani.is_empty() {
+        static SON: Mutex<String> = Mutex::new(String::new());
+        let (metin, mut son) = (format!("{}\n{}", a.p, a.tani), SON.lock().unwrap());
+        if *son != metin {
+            let _ = std::fs::write(kasa::kasa_klasoru().join("okuma-tani.txt"), &metin);
+            *son = metin;
         }
-        let okuyucu = kol.label() == OKUYUCU;
-        if okuyucu {
-            BULUNAN.store(a.gonderiler.len().min(255) as u8, Ordering::SeqCst);
-        }
-        if !a.tani.is_empty() {
-            static SON: Mutex<String> = Mutex::new(String::new());
-            let (metin, mut son) = (format!("{}\n{}", a.p, a.tani), SON.lock().unwrap());
-            if *son != metin {
-                let _ = std::fs::write(kasa::kasa_klasoru().join("okuma-tani.txt"), &metin);
-                *son = metin;
+    }
+    if !a.sarkilar.is_empty() {
+        let _ = kasa::guncelle_gerekirse(|k| {
+            let mut degisti = false;
+            for s in &a.sarkilar {
+                if let Some(h) = k.gonderi(&s.url).ok().and_then(|g| g.ses.as_mut()).filter(|h| h.sarki_bas.is_none()) {
+                    (h.sarki_bas, h.sarki_tam) = (Some(s.bas.max(0.0)), Some(s.tam));
+                    degisti = true;
+                }
             }
+            ((), degisti)
+        });
+    }
+    match kasa::guncelle_gerekirse(|k| {
+        let s = anlik_isle(k, a, acik, kesin);
+        let degisti = s.as_ref().is_some_and(|x| x.1);
+        (s.map(|x| x.0), degisti)
+    }) {
+        Ok(Some(b)) => {
+            let _ = app.emit_to("main", "site_durum", b);
         }
-        let kesin = if okuyucu {
-            false
-        } else if a.cikis {
+        Ok(None) => {}
+        Err(e) => {
+            let _ = app.emit_to("main", "site_hata", e.mesaj);
+        }
+    }
+}
+
+/// Kullanıcının açtığı sitenin taraması.
+fn tara_webview(app: &AppHandle, wv: &Webview) {
+    let (app, wv) = (app.clone(), wv.clone());
+    tauri::async_runtime::spawn(async move {
+        let Some(a) = tara_bir(&wv).await else { return };
+        let kesin = if a.cikis {
             CIKIS.fetch_add(1, Ordering::SeqCst) + 1 >= CIKIS_ESIK
         } else {
             CIKIS.store(0, Ordering::SeqCst);
             false
         };
-        let acik = kol.label().strip_prefix("site-").map(str::to_string);
-        if !a.sarkilar.is_empty() {
-            let _ = kasa::guncelle_gerekirse(|k| {
-                let mut degisti = false;
-                for s in &a.sarkilar {
-                    if let Some(h) = k.gonderi(&s.url).ok().and_then(|g| g.ses.as_mut()).filter(|h| h.sarki_bas.is_none()) {
-                        (h.sarki_bas, h.sarki_tam) = (Some(s.bas.max(0.0)), Some(s.tam));
-                        degisti = true;
-                    }
-                }
-                ((), degisti)
-            });
-        }
-        match kasa::guncelle_gerekirse(|k| {
-            let s = anlik_isle(k, &a, acik.as_deref(), kesin);
-            let degisti = s.as_ref().is_some_and(|x| x.1);
-            (s.map(|x| x.0), degisti)
-        }) {
-            Ok(Some(b)) => {
-                let _ = app.emit_to("main", "site_durum", b);
-            }
-            Ok(None) => {}
-            Err(e) => {
-                let _ = app.emit_to("main", "site_hata", e.mesaj);
-            }
-        }
+        isle(&app, &a, wv.label().strip_prefix("site-"), kesin);
     });
 }
 
-fn olustur(app: &AppHandle, etiket: &str, u: Url, konum: LogicalPosition<f64>, boyut: LogicalSize<f64>) -> Sonuc<Webview> {
+pub fn olustur(app: &AppHandle, etiket: &str, u: Url, konum: LogicalPosition<f64>, boyut: LogicalSize<f64>) -> Sonuc<Webview> {
     let pencere = app.get_window("main").ok_or_else(|| Hata::yeni("pencere", "Ana pencere bulunamadı."))?;
     let profil = kasa::kasa_klasoru().join("web-oturum");
     let _ = std::fs::create_dir_all(&profil);
     let app_load = app.clone();
     let site = etiket != OKUYUCU;
-    let builder = WebviewBuilder::new(etiket, WebviewUrl::External(u))
+    let mut builder = WebviewBuilder::new(etiket, WebviewUrl::External(u))
         .data_directory(profil)
+        // Okuyucu arkada açılınca kullanıcının yazdığı yerden imleci almasın.
+        .focused(site)
         // "Google ile devam et" gibi girişler açılır pencere ister; aynı oturumu paylaşır.
         .on_new_window(move |_u, _f| if site { NewWindowResponse::Allow } else { NewWindowResponse::Deny })
         .on_page_load(move |wv, yuk| {
+            if !site {
+                // Okuyucunun sayfasını okuyucunun kendisi tarar.
+                if yuk.event() == PageLoadEvent::Started {
+                    OKUYUCU_SAYFA.fetch_add(1, Ordering::SeqCst);
+                }
+                return;
+            }
             if yuk.event() != PageLoadEvent::Finished {
                 return;
             }
             CIKIS.store(0, Ordering::SeqCst);
+            taslak::sayfa_acildi(&app_load, &wv);
             {
                 let mut t = TEMIZLENECEK.lock().unwrap();
                 if t.is_some() && t.as_deref() == platform_bul(yuk.url().as_str()) {
@@ -324,10 +364,13 @@ fn olustur(app: &AppHandle, etiket: &str, u: Url, konum: LogicalPosition<f64>, b
                 tara_webview(&app, &wv);
             });
         });
+    if !site {
+        builder = builder.initialization_script(OKUYUCU_JS);
+    }
     pencere.add_child(builder, konum, boyut).map_err(|e| Hata::yeni("tarayici", format!("Site açılamadı: {e}")))
 }
 
-fn site(app: &AppHandle, id: &str) -> Option<Webview> {
+pub fn site(app: &AppHandle, id: &str) -> Option<Webview> {
     app.get_webview(&format!("site-{id}"))
 }
 
@@ -348,6 +391,9 @@ pub fn ac(app: &AppHandle, a: Ac) -> Sonuc<()> {
     let git = a.url.as_deref().map(adres).transpose()?;
     if git.as_ref().is_some_and(|u| platform_bul(u.as_str()) != Some(a.id.as_str())) {
         return Err(Hata::yeni("adres", "Bu adres o siteye ait değil."));
+    }
+    if let Some(u) = &a.url {
+        taslak::ekran_acildi(u);
     }
     gizle(app);
     CIKIS.store(0, Ordering::SeqCst);
@@ -403,27 +449,6 @@ pub fn eylem(app: &AppHandle, is: &str) -> Sonuc<()> {
         _ => return Ok(()),
     };
     let _ = wv.eval(js);
-    Ok(())
-}
-
-/// Telegram kanallarının herkese açık web sayfasını okur. Oturum gerektirmez.
-pub async fn kanallari_oku(app: &AppHandle) -> Sonuc<()> {
-    static SIRA: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _s = SIRA.lock().await;
-    let kanallar: Vec<String> = kasa::yukle().hesaplar.into_iter().filter(|h| h.id == "telegram").flat_map(|h| h.kanallar).map(|k| format!("https://t.me/s/{}", k.ad)).collect();
-    for k in kanallar {
-        BULUNAN.store(0, Ordering::SeqCst);
-        let wv = olustur(app, OKUYUCU, adres(&k)?, LogicalPosition::new(-6000.0, 0.0), LogicalSize::new(1000.0, 1200.0))?;
-        for _ in 0..8 {
-            tokio::time::sleep(Duration::from_millis(1500)).await;
-            tara_webview(app, &wv);
-            if BULUNAN.load(Ordering::SeqCst) > 0 {
-                break;
-            }
-        }
-        let _ = wv.close();
-        tokio::time::sleep(Duration::from_millis(400)).await;
-    }
     Ok(())
 }
 
@@ -520,6 +545,9 @@ mod testler {
         assert!(anlik_isle(&mut k, &o("benim"), None, true).unwrap().1);
         let t = hesap(&k, "telegram");
         assert!(t.istatistik.takipci == Some(5) && !t.web_bagli);
+        // Sayılar aynı kalsa da son okuma ilerler.
+        k.hesaplar.iter_mut().find(|h| h.id == "telegram").unwrap().istatistik.zaman -= 3_600_000;
+        assert!(anlik_isle(&mut k, &o("benim"), None, true).unwrap().1 && kasa::simdi_ms() - hesap(&k, "telegram").istatistik.zaman < 60_000);
         assert_eq!(kanal_adi("https://t.me/s/kanal_1/").unwrap(), "kanal_1");
         assert!(kanal_adi("ali veli").is_err() && kanal_adi("t.me/+AbCdEf").is_err());
     }
@@ -535,6 +563,24 @@ mod testler {
         anlik_isle(&mut k, &s, Some("x"), false);
         let l = &hesap(&k, "x").istatistik.gonderiler;
         assert!(l.len() == 1 && l[0].izlenme == Some(27));
+    }
+
+    #[test]
+    fn analiz_sayfasi_bilinen_gonderiyi_gunceller() {
+        let mut k = KasaVeri::yeni();
+        let mut s = anlik("instagram", true, "@ben");
+        s.gonderiler = vec![g("https://www.instagram.com/ben/p/DhZOa1VuM2d/")];
+        anlik_isle(&mut k, &s, Some("instagram"), false);
+        s.yalniz_bilinen = true;
+        s.gonderiler = vec![Gonderi { erisim: Some(645), ..g("https://www.instagram.com/ben/reel/DhZOa1VuM2d/") }, g("https://www.instagram.com/ben/reel/Dhg1blRuRft/")];
+        anlik_isle(&mut k, &s, Some("instagram"), false);
+        let l = &hesap(&k, "instagram").istatistik.gonderiler;
+        assert!(l.len() == 1 && l[0].erisim == Some(645) && l[0].url.contains("/p/"));
+
+        let mut r = anlik("reddit", true, "u/ben");
+        r.karma = Some(Karma { toplam: 12, yorum: 9, gonderi: 3, acilis: 1 });
+        assert!(anlik_isle(&mut k, &r, Some("reddit"), false).unwrap().1);
+        assert_eq!(hesap(&k, "reddit").karma.as_ref().unwrap().yorum, 9);
     }
 
     #[test]

@@ -32,7 +32,7 @@ fn tirnak(s: &str) -> String {
 
 /// Dosya adı gönderi sayıları ya da yazısı değişse de aynı kalsın diye adresten gelir.
 fn gonderi_adi(g: &Gonderi) -> String {
-    let gun: String = g.zaman().map(kasa::yerel).unwrap_or_else(|| "tarihsiz".into()).chars().take(10).collect();
+    let gun: String = kasa::yayin_zamani(&g.url).or(g.tarih).map(kasa::yerel).unwrap_or_else(|| "tarihsiz".into()).chars().take(10).collect();
     let kod: String = g.url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect();
     format!("{gun} {kod}")
 }
@@ -79,8 +79,16 @@ fn gonderi_md(h: &Hesap, g: &Gonderi, d: &Value) -> String {
             let _ = writeln!(s, "{ad}: {}", tirnak(v));
         }
     }
+    for (ad, n) in [("erisilen_kisi", g.erisim), ("kaydetme", g.kaydetme)] {
+        if let Some(n) = n {
+            let _ = writeln!(s, "{ad}: {n}");
+        }
+    }
     let baslik = g.baslik.lines().next().unwrap_or("").chars().take(90).collect::<String>();
     let _ = writeln!(s, "---\n# {}\n\n[[{}]]\n\n> {}\n", if baslik.is_empty() { "Yazısız gönderi" } else { &baslik }, h.ad, g.baslik.replace('\n', "\n> "));
+    if let Some(e) = g.engel.as_deref().and_then(analiz::engel_yazisi) {
+        let _ = writeln!(s, "**{e}**\n");
+    }
     if *ic != Default::default() || !muzik.is_empty() {
         let _ = writeln!(s, "## İçerik\n");
         for (ad, v) in [("Tür", &ic.tur), ("Konu", &ic.konu), ("İlk an", &ic.kanca), ("Müzik", muzik), ("Görüntü", &ic.gorsel)] {
@@ -110,9 +118,17 @@ fn gonderi_md(h: &Hesap, g: &Gonderi, d: &Value) -> String {
         let _ = writeln!(s, "## Benim notum\n\n{}\n", g.notum);
     }
     if !g.olcum.is_empty() {
-        let _ = writeln!(s, "## Sayılar\n\n| Zaman | İzlenme | Beğeni | Yorum | Paylaşım |\n|---|---|---|---|---|");
+        let kisi = g.olcum.iter().any(|o| o.e.is_some());
+        let _ = writeln!(s, "## Sayılar\n\n| Zaman | İzlenme |{} Beğeni | Yorum | Paylaşım |\n|---|---|{}---|---|---|", if kisi { " Erişilen kişi |" } else { "" }, if kisi { "---|" } else { "" });
         for o in &g.olcum {
-            let _ = writeln!(s, "| {} | {} | {} | {} | {} |", kasa::yerel(o.z), sayi(o.i), sayi(o.b), sayi(o.y), sayi(o.p));
+            let _ = writeln!(s, "| {} | {} |{} {} | {} | {} |", kasa::yerel(o.z), sayi(o.i), if kisi { format!(" {} |", sayi(o.e)) } else { String::new() }, sayi(o.b), sayi(o.y), sayi(o.p));
+        }
+        s.push('\n');
+    }
+    if !g.yorumlar.is_empty() {
+        let _ = writeln!(s, "## Son yorumlar\n");
+        for y in &g.yorumlar {
+            let _ = writeln!(s, "- **{}:** {}", y.kim, y.metin.split_whitespace().collect::<Vec<_>>().join(" "));
         }
         s.push('\n');
     }
@@ -216,6 +232,7 @@ pub fn disa_yaz(k: &KasaVeri) -> std::io::Result<()> {
             koy(format!("Gönderiler/{}/{}.md", h.ad, gonderi_adi(g)), gonderi_md(h, g, &d))?;
         }
     }
+    fs::create_dir_all(kasa::kasa_klasoru())?;
     let liste = kasa::kasa_klasoru().join("defter-dosyalari.json");
     let eski: BTreeSet<String> = fs::read_to_string(&liste).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     for ad in eski.difference(&yazilan).filter(|a| !a.contains("..")) {
@@ -251,9 +268,13 @@ mod testler {
         assert!(ig.contains("1. **Kimse paylaşmıyor**") && ig.contains("| Çizim | İzlenme"), "{ig}");
         fs::write(&yol, format!("{s}kendi fikrim")).unwrap();
         k.hesaplar[2].istatistik.gonderiler[0].izlenme = Some(20);
+        // Sitedeki tarih adresteki günden farklı olsa da dosyanın adı değişmez, kullanıcının yazdığı yerinde kalır.
+        let g = &mut k.hesaplar[2].istatistik.gonderiler[0];
+        (g.tarih, g.erisim) = (Some(1_700_000_000_000), Some(7));
+        g.yorumlar = vec![kasa::Yorum { kim: "biri".into(), metin: "iki\nsatır".into(), ..Default::default() }];
         disa_yaz(&k).unwrap();
         let s = fs::read_to_string(&yol).unwrap();
-        assert!(s.ends_with("kendi fikrim") && s.contains("izlenme: 20"));
+        assert!(s.ends_with("kendi fikrim") && s.contains("izlenme: 20") && s.contains("erisilen_kisi: 7") && s.contains("- **biri:** iki satır"));
         assert!(fs::read_to_string(kok.join("Instagram.md")).unwrap().contains("- [ ] Müzik ekle"));
         k.hesaplar[2].istatistik.gonderiler.clear();
         disa_yaz(&k).unwrap();

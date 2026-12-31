@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Social Workbench: siteler uygulamanın içinde açılır, paylaşılanların defteri tutulur.
-//! Yapay zekâ (MCP) aynı defteri okur, değerlendirmesini ve denenecekleri oraya yazar.
+//! Yapay zekâ (MCP) aynı defteri okur, değerlendirmesini ve denenecekleri oraya yazar. Uygulama açıkken
+//! kullanıcının izni kadar canlı okur ve taslak hazırlar (`kopru.rs`).
 
 mod acilis;
 mod analiz;
@@ -11,10 +12,13 @@ mod hata;
 mod hatalar;
 mod kasa;
 mod komut;
+mod kopru;
 mod kuyruk;
 mod mcp;
 mod medya;
 mod modul;
+mod okuyucu;
+mod taslak;
 
 mod moduller {
     include!(concat!(env!("OUT_DIR"), "/moduller.rs"));
@@ -42,7 +46,7 @@ async fn cagir(app: AppHandle, kaynak: tauri::Webview, is: String, veri: Value) 
     if kaynak.label() != "main" {
         return Err(Hata::yeni("yetki", "Bu sayfa uygulamaya komut veremez."));
     }
-    if !matches!(is.as_str(), "acilis" | "acilis_bitti" | "moduller" | "surum" | "kasa_al" | "kuyruk_al" | "site_yer" | "site_tara") {
+    if !matches!(is.as_str(), "acilis" | "acilis_bitti" | "moduller" | "surum" | "kasa_al" | "kuyruk_al" | "canli_ekran" | "site_yer" | "site_tara") {
         hatalar::adim(&is);
     }
     modul::yurut(async move { yap(app, &is, veri).await }).await
@@ -86,7 +90,7 @@ async fn yap(app: AppHandle, is: &str, veri: Value) -> Sonuc {
                 Ok(json!(h))
             })
         }
-        "kanallari_oku" => canli_web::kanallari_oku(&app).await.map(|()| Value::Null),
+        "kanallari_oku" => okuyucu::yenile(&app, vec!["telegram".into()], false, Duration::from_secs(120)).await,
 
         // --- Defter
         "not_yaz" => {
@@ -168,7 +172,7 @@ async fn yap(app: AppHandle, is: &str, veri: Value) -> Sonuc {
         // --- Kuyruk & Zamanlayıcı
         "kuyruk_al" => {
             let v = kuyruk::yukle();
-            Ok(json!({ "ogeler": v.ogeler, "simdi": kasa::yerel(kasa::simdi_ms()) }))
+            Ok(json!({ "ogeler": kuyruk::uyarili(&v, &kasa::yukle()), "simdi": kasa::yerel(kasa::simdi_ms()) }))
         }
         "kuyruk_ekle" => Ok(json!(kuyruk::ekle_veya_guncelle(oku(veri)?)?)),
         "kuyruk_durum" => {
@@ -201,6 +205,44 @@ async fn yap(app: AppHandle, is: &str, veri: Value) -> Sonuc {
             Ok(Value::Null)
         }
 
+        // --- Canlı okuma ve yapay zekâ
+        "canli_ekran" => Ok(kopru::ekran()),
+        "canli_izin_yaz" => {
+            let izin: String = oku(veri)?;
+            if !matches!(izin.as_str(), "kapali" | "oku" | "taslak") {
+                return Err(bilinmeyen(&izin));
+            }
+            kasa::guncelle(|k| {
+                k.canli_izin = izin;
+                Ok(Value::Null)
+            })
+        }
+        // Boş liste: bağlı olan bütün profiller.
+        "canli_yenile" => okuyucu::yenile(&app, oku(veri)?, false, Duration::from_secs(900)).await,
+        "canli_dur" => {
+            okuyucu::dur();
+            Ok(Value::Null)
+        }
+        "taslak_karar" => {
+            let (id, karar): (String, String) = oku(veri)?;
+            taslak::karar(&app, &id, &karar).await.map(|()| Value::Null)
+        }
+        "yazma_ekrani" => {
+            let (platform, metin, baslik): (String, String, String) = oku(veri)?;
+            let (adres, yontem) = taslak::yazma_ekrani(&platform, &metin, "", &baslik)?;
+            Ok(json!({ "adres": adres, "yontem": yontem }))
+        }
+        // Yapay zekâ uygulamalarının ayar dosyaları; içleri okunmaz, yalnızca yerleri söylenir.
+        "mcp_yollari" => {
+            let ev = app.path().home_dir()?;
+            Ok(json!({
+                "exe": std::env::current_exe().map_err(|e| Hata::yeni("dosya", e.to_string()))?,
+                "antigravity": ev.join(".gemini").join("config").join("mcp_config.json"),
+                "claude": app.path().config_dir()?.join("Claude").join("claude_desktop_config.json"),
+                "cursor": ev.join(".cursor").join("mcp.json"),
+            }))
+        }
+
         // --- Siteler
         "site_ac" => canli_web::ac(&app, oku(veri)?).map(|()| Value::Null),
         "site_yer" => {
@@ -218,7 +260,6 @@ async fn yap(app: AppHandle, is: &str, veri: Value) -> Sonuc {
         }
         "site_cikis" => canli_web::oturum_kapat(&app, &oku::<String>(veri)?).await.map(|()| Value::Null),
 
-        "exe_yolu" => Ok(json!(std::env::current_exe().map_err(|e| Hata::yeni("dosya", e.to_string()))?)),
         "guncelleme_bekliyor" => Ok(json!(app.state::<guncelleme::Guncelleme>().bekliyor())),
         "guncelleme_hazirla" => Ok(json!(app.state::<guncelleme::Guncelleme>().hazirla(&app).await?)),
         "guncelle" => app.state::<guncelleme::Guncelleme>().kur_ve_ac(&app).await.map(|()| Value::Null),
@@ -241,6 +282,11 @@ async fn yap(app: AppHandle, is: &str, veri: Value) -> Sonuc {
     }
 }
 
+/// `SOCIAL_WORKBENCH_DENEME`: ayrı veriyle, ekran dışında, kullanıcıyı bölmeden çalışan deneme.
+pub fn deneme() -> bool {
+    std::env::var_os("SOCIAL_WORKBENCH_DENEME").is_some()
+}
+
 fn main() {
     if let Some(kod) = komut::calistir() {
         std::process::exit(kod);
@@ -252,8 +298,8 @@ fn main() {
         // Deneme penceresi, açık duran asıl uygulamanın verisine dokunmaz.
         for p in &mut baglam.config_mut().app.windows {
             p.data_directory = Some(PathBuf::from("deneme"));
-            // Ekran dışında durur, çalışanı bölmez.
-            (p.center, p.x, p.y, p.skip_taskbar) = (false, Some(-6000.0), Some(0.0), true);
+            // Çalışanı bölmez; yerini `goster` ekranın dışına alır.
+            (p.skip_taskbar, p.focus, p.focusable) = (true, false, false);
         }
     } else if !acilis::zaten_acik(&baglam.config().identifier) {
         acilis::ac(&ACILIS, false);
@@ -270,7 +316,7 @@ fn main() {
             };
             app.manage(guncelleme::Guncelleme::kur(&klasor));
             // Defterin Markdown kopyası Belgeler'de durur.
-            let belgeler = if std::env::var_os("SOCIAL_WORKBENCH_DENEME").is_some() { klasor.clone() } else { app.path().document_dir()? };
+            let belgeler = if crate::deneme() { klasor.clone() } else { app.path().document_dir()? };
             let _ = kasa::guncelle_gerekirse(|k| {
                 let bos = k.klasor.is_empty();
                 if bos {
@@ -278,6 +324,8 @@ fn main() {
                 }
                 ((), bos)
             });
+
+            kopru::baslat(app.handle());
 
             // Yapay zekâ ayrı süreçte çalışır; dosya değişince ekran haberdar edilir.
             let kol = app.handle().clone();
@@ -317,19 +365,22 @@ fn main() {
         .expect("uygulama açılamadı")
         .run(|_, o| {
             if let tauri::RunEvent::Exit = o {
+                kopru::kapat();
                 hatalar::kapandi();
             }
         });
 }
 
 fn goster(app: &AppHandle) {
-    let deneme = std::env::var_os("SOCIAL_WORKBENCH_DENEME").is_some();
     if let Some(p) = app.get_window("main") {
-        if !deneme {
+        if deneme() {
+            // Açılış ayarındaki yer hiçbir ekranda değilse tao onu saymaz, bu yüzden göstermeden hemen önce taşınır.
+            let _ = p.set_position(tauri::LogicalPosition::new(-6000.0, 0.0));
+        } else {
             let _ = p.maximize();
         }
         let _ = p.show();
-        if !deneme {
+        if !deneme() {
             let _ = p.set_focus();
         }
     }

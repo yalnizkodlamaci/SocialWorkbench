@@ -55,6 +55,7 @@ if (!is || is === 'list') {
     tarih_saat: String(g.tarih_saat || '').trim(),
     baslik: String(g.baslik || g.metin || '').trim().slice(0, 80),
     metin: String(g.metin || '').trim(),
+    ilk_yorum: String(g.ilk_yorum ?? eski?.ilk_yorum ?? '').trim(),
     dosya: String(g.dosya || '').trim(),
     muzik_notu: String(g.muzik_notu || '').trim(),
     neden: String(g.neden || '').trim(),

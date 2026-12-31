@@ -1,15 +1,18 @@
 .kr-kok { gap: 3px; }
 .kr-govde { gap: 3px; }
-.kr-sol { flex: none !important; width: 360px; }
+.kr-sol { flex: none !important; width: 440px; }
 .kr-detay-pano { flex: 1; }
 .kr-liste { position: relative; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .kr-sag { position: relative; padding: 14px; }
 
 .kr-satir {
-  width: 100%; text-align: left; padding: 10px 11px; border-radius: 6px;
+  flex: none; padding: 10px 11px; border-radius: 6px;
   background: rgba(255, 240, 210, .03); border: 1px solid var(--cizgi-ince);
-  display: flex; flex-direction: column; gap: 5px; transition: border-color .15s, background .15s;
+  display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, background .15s;
 }
+.kr-satir-ac { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 5px; border-radius: 4px; }
+.kr-satir-tus { display: flex; flex-wrap: wrap; gap: 5px; } .kr-satir-tus .tus { padding: 0 8px; }
+.kr-uyari { padding: 6px 9px; border-radius: 5px; font-size: 12px; line-height: 1.45; color: #fdba74; background: rgba(251, 146, 60, .12); border: 1px solid rgba(251, 146, 60, .38); }
 .kr-satir:hover { background: rgba(245, 158, 11, .08); border-color: rgba(245, 158, 11, .28); }
 .kr-satir.secili { background: var(--secili); border-color: rgba(245, 158, 11, .55); }
 .kr-satir.vakti { border-color: rgba(251, 146, 60, .65); box-shadow: inset 3px 0 0 var(--vurgu); }
@@ -33,6 +36,7 @@
 .kr-rozet.p-instagram { background: rgba(244, 114, 182, .18); color: #f9a8d4; }
 .kr-rozet.p-reddit { background: rgba(251, 146, 60, .20); color: #fdba74; }
 .kr-rozet.p-youtube { background: rgba(248, 113, 113, .18); color: #fca5a5; }
+.kr-rozet.p-telegram { background: rgba(45, 212, 191, .16); color: #5eead4; }
 .kr-rozet.p-linkedin { background: rgba(96, 165, 250, .18); color: #93c5fd; }
 .kr-rozet.r-hazir { background: rgba(245, 158, 11, .26); color: #fde68a; }
 .kr-rozet.r-yayinlandi { background: rgba(52, 211, 153, .18); color: #6ee7b7; }
@@ -46,9 +50,8 @@
   border: 1px solid rgba(245, 158, 11, .22); font-size: 12px; line-height: 1.5;
 }
 .kr-bilgi.kr-muzik { background: rgba(56, 189, 248, .07); border-color: rgba(56, 189, 248, .25); }
-.kr-kutu-bas { display: flex; align-items: center; justify-content: space-between; }
 .kr-metin-oniz {
-  white-space: pre-wrap; padding: 12px; border-radius: 6px;
+  white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border-radius: 6px;
   background: rgba(255, 255, 255, .035); border: 1px solid var(--cizgi);
   font: 13px/1.55 "Segoe UI", sans-serif; color: var(--parlak);
 }
@@ -69,3 +72,4 @@
 .kr-dosya-satir { display: flex; gap: 7px; }
 .kr-dosya-satir input { flex: 1; }
 .kr-eylem { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+@media (max-width: 1120px) { .kr-sol { width: 340px; } }

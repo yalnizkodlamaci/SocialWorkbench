@@ -29,3 +29,8 @@ impl From<String> for Hata {
         Self::yeni("hata", m)
     }
 }
+impl From<tauri::Error> for Hata {
+    fn from(e: tauri::Error) -> Self {
+        Self::yeni("uygulama", e.to_string())
+    }
+}

@@ -72,6 +72,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .simge { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Çalışma alanı ---------- */
+.alan-kok { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 #sahne { flex: 1; min-width: 0; min-height: 0; display: grid; background: #000; padding: 3px 0 0 3px; }
 .ekran { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 3px; }
 .yatay, .dikey { display: flex; min-width: 0; min-height: 0; flex: 1; } .dikey { flex-direction: column; }
@@ -228,7 +229,16 @@ dialog form { display: grid; gap: 12px; padding: 16px; } dialog p { line-height:
 .menu-nokta { flex: none; width: 7px; height: 7px; margin: 0 8px 0 auto; border-radius: 50%; background: transparent; } .menu-nokta.acik { background: var(--iyi); }
 
 /* ---------- İçeride açılan site ---------- */
-#site { flex: 1; min-width: 0; background: #0d0b09; } #sahne:has(+ #site:not([hidden])) { display: none; }
+#site { flex: 1; min-width: 0; min-height: 0; background: #0d0b09; } #sahne:has(+ #site:not([hidden])) { display: none; }
 #siteCubuk { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding-right: 10px; } #ust:has(+ #siteCubuk:not([hidden])) { display: none; }
 #siteDurum { flex: 1; min-width: 0; padding: 0 10px; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1120px) { .menu-nokta { display: none; } }
+
+/* ---------- Canlı okuma ve taslak onayı ---------- */
+#canli { display: flex; align-items: center; gap: 9px; min-width: 0; color: #fde68a; } #canli span { overflow: hidden; text-overflow: ellipsis; }
+#canli i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--vurgu); animation: nabiz 1.2s infinite alternate; }
+@keyframes nabiz { from { opacity: .35; } to { opacity: 1; } }
+#taslak { flex: none; display: flex; align-items: flex-start; gap: 16px; padding: 11px 14px; background: linear-gradient(180deg, #3a2206, #1a0f03); border-bottom: 1px solid rgba(245,158,11,.55); }
+#taslak > div:first-child { flex: 1; min-width: 0; display: grid; gap: 5px; } #taslak p { line-height: 1.45; } #taslak h2 { font-size: 14px; }
+.ts-metin { max-height: 112px; overflow-y: auto; padding: 7px 10px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; color: var(--parlak); background: rgba(0,0,0,.42); border-radius: 5px; }
+.ts-tus { flex: none; max-width: 48%; display: grid; gap: 8px; } .ts-tus > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }

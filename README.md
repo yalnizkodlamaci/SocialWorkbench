@@ -17,21 +17,31 @@ The installer is not code signed, so Windows SmartScreen may warn you the first 
 ## What it does
 
 - **Sites:** YouTube, X, Instagram, TikTok, LinkedIn, Reddit, Facebook and Telegram open inside the app as they are. You sign in once and the session stays on your computer.
-- **Notebook:** when you visit your own profile, the posts and numbers you see are written down. Each post is compared with your own median, so you see what did well for you.
+- **Notebook:** when you visit your own profile, the posts and numbers you see are written down. Each post is compared with your own median, so you see what did well for you. Each account shows how old its numbers are, and **Tüm Profilleri Yenile** (refresh all profiles) reads your own profile pages again.
 - **Notes and trials:** add topic, opening, music and the original file. Write down one thing to try, then whether it worked. What you learn stays as a rule.
 - **Music:** while your own Reel plays, it measures where the music peaks and whether the picture changes at the same moment. No audio or video is saved.
-- **Queue:** plan a post. When the time comes, the app reminds you, copies the text and opens the site. You press publish.
+- **Queue:** plan a post and its first comment. When the time comes, the app reminds you, copies the plain text and opens the site. It warns you about two Instagram posts within 24 hours and about LinkedIn at night. You press publish.
 - **Obsidian:** the notebook is also written as Markdown to `Documents\Sosyal Medya Defteri`.
 
-**It is not a bot.** The app does not browse, click, like, reply or post by itself.
-
-The queue, the per post report card and the music measurement are newer than the 2.1.0 installer. Build from source to try them.
+**It is not a bot.** The app does not like, follow, reply or post by itself. It opens pages only to read your own profiles, when you ask for a refresh or when an AI assistant you allowed asks for one. What is being read is shown at the bottom of the window, with a stop button.
 
 ## With AI assistants
 
 `social-workbench.exe mcp` starts a local MCP server over stdio. The app shows the settings to copy into Claude, Cursor or similar tools.
 
-The assistant can read the notebook, look at files you linked to a post, write its assessment, and keep trials and rules. It cannot see passwords, cookies or non-public videos, and it cannot post.
+The assistant can read the notebook, look at files you linked to a post, write its assessment, keep trials and rules, and plan posts in the queue.
+
+While the app is open it can also read live. You choose how far that goes on the **Yapay Zekâ** (AI) screen:
+
+| Permission | What the assistant can do |
+|---|---|
+| Yalnız Defter (notebook only) | Read the last saved notebook |
+| Canlı Okuma (live reading, default) | Refresh your profiles, read your own posts, their comments and statistics, and your Reddit inbox |
+| Canlı Okuma + Taslak Hazırlama (with drafts) | Also open the site's compose screen with the text filled in. You approve it and press the site's share button |
+
+Live tools: `live_status`, `live_refresh`, `live_read`, `live_draft`. Queue tools: `list_queue`, `upsert_queue`, `set_queue_status`, `delete_queue`.
+
+The assistant's process talks to the app over `127.0.0.1` only, with a random key that is new at every start and gone when the app closes. The assistant cannot see passwords, cookies, non-public videos or private messages of other sites, it cannot read other people's posts, and no tool can publish.
 
 ## Build it yourself
 
@@ -46,11 +56,13 @@ cargo build --release
 
 The program is then at `target\release\social-workbench.exe`.
 
-Set `SOCIAL_WORKBENCH_DENEME` to an empty folder and the app and its tests leave your real notebook alone.
+The tests use a temporary folder. Set `SOCIAL_WORKBENCH_DENEME` to an empty folder and the app leaves your real notebook alone too.
 
 | File | Contents |
 |---|---|
-| `cekirdek/canli_web.js` | Reads your own profile page. If a site changes its layout, this is the file to fix |
+| `cekirdek/canli_web.js`, `cekirdek/okuma.js` | Read your own profile, posts, comments and statistics. If a site changes its layout, these are the files to fix |
+| `cekirdek/okuyucu.rs` | Opens your own pages one after another for a refresh |
+| `cekirdek/kopru.rs`, `cekirdek/taslak.rs` | Local bridge to the assistant, and drafts waiting for your approval |
 | `cekirdek/kasa.rs`, `cekirdek/defter.rs` | The notebook and its Markdown copy |
 | `cekirdek/analiz.rs` | Comparison with your own median |
 | `cekirdek/muzik.js` | Music measurement |
@@ -63,7 +75,7 @@ One person brought it this far, and there is plenty left to do. You don't have t
 
 Good places to start:
 
-- **Fix a site.** When a site changes its layout, its numbers stop being read. The reader is `cekirdek/canli_web.js`.
+- **Fix a site.** When a site changes its layout, its numbers stop being read. The readers are `cekirdek/canli_web.js` and `cekirdek/okuma.js`.
 - **Tell which site stopped working.** Write the site and the page you were on.
 - **Translate the interface to English.** The texts are in `moduller/*/modul.js` and `arayuz/`.
 
@@ -73,7 +85,8 @@ Fork the repository, make your change, check that `cargo test` passes and send a
 
 - Your notebook and sessions stay on your computer, in `%APPDATA%\com.yalnizkodlamaci.socialworkbench`. No usage data or error reports are sent.
 - Passwords and cookie values are not read.
-- Only the page you opened is read. The one exception is Telegram: the public web pages of the channels you add are read without signing in.
+- Only the pages you open and your own profiles, posts and statistics are read. For Telegram, only the public web pages of the channels you add are read, without signing in.
+- Sites may not want their pages read by a program, and refreshing very often can put an account at risk. An assistant cannot refresh the same profile within three minutes or open more than 60 pages an hour.
 - The installed app reads the latest release from this repository when it starts.
 
 ## License

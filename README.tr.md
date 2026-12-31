@@ -15,21 +15,31 @@ Kurulum dosyası imzalı değil, Windows ilk açılışta uyarı gösterebilir.
 ## Ne yapar?
 
 - **Siteler:** YouTube, X, Instagram, TikTok, LinkedIn, Reddit, Facebook ve Telegram uygulamanın içinde olduğu gibi açılır. Bir kez giriş yaparsın, oturum bilgisayarında kalır.
-- **Defter:** kendi profiline girince gördüğün gönderiler ve sayılar yazılır. Her gönderi kendi ortancanla karşılaştırılır.
+- **Defter:** kendi profiline girince gördüğün gönderiler ve sayılar yazılır. Her gönderi kendi ortancanla karşılaştırılır. Sayıların ne kadar eski olduğu her hesapta yazar, **Tüm Profilleri Yenile** kendi profil sayfalarını yeniden okur.
 - **Not ve deneme:** konu, ilk an, müzik ve özgün dosya eklersin. Denediğin şeyi, tutup tutmadığını yazarsın. Öğrendiğin kural olarak kalır.
 - **Müzik:** kendi Reel'in oynarken müziğin nerede yükseldiğini, görüntünün aynı anda değişip değişmediğini ölçer. Ses ve görüntü kaydedilmez.
-- **Kuyruk:** gönderiyi planlarsın. Saati gelince haber verir, metni kopyalar, siteyi açar. Paylaş düğmesine sen basarsın.
+- **Kuyruk:** gönderiyi ve altına yazacağın ilk yorumu planlarsın. Saati gelince haber verir, düz metni kopyalar, siteyi açar. Instagram'da 24 saatten sık gönderiyi ve LinkedIn'de gece saatini söyler. Paylaş düğmesine sen basarsın.
 - **Obsidian:** defter `Belgeler\Sosyal Medya Defteri` klasörüne Markdown olarak da yazılır.
 
-**Bot değildir.** Uygulama kendiliğinden gezmez, tıklamaz, beğenmez, cevap yazmaz, paylaşmaz.
-
-Kuyruk, gönderi karnesi ve müzik ölçümü 2.1.0 kurulum dosyasından sonra eklendi. Denemek için kaynaktan derle.
+**Bot değildir.** Uygulama kendiliğinden beğenmez, takip etmez, cevap yazmaz, paylaşmaz. Sayfaları yalnızca kendi profillerini okumak için açar: ya sen yenilersin ya da izin verdiğin yapay zekâ ister. Ne okunduğu pencerenin altında yazar, oradan durdurursun.
 
 ## Yapay zekâ ile
 
 `social-workbench.exe mcp` bilgisayarında bir MCP sunucusu açar. Claude, Cursor ya da Antigravity için gereken ayarı uygulama sana gösterir.
 
-Yapay zekâ defteri okur, gönderiye bağladığın dosyaya bakar, değerlendirmesini yazar, deneme ve kural tutar. Şifreni, çerezlerini ve herkese açık olmayan videolarını göremez, paylaşım yapamaz.
+Yapay zekâ defteri okur, gönderiye bağladığın dosyaya bakar, değerlendirmesini yazar, deneme ve kural tutar, kuyruğa gönderi ekler.
+
+Uygulama açıkken canlı da okuyabilir. Ne kadarına izin verdiğini **Yapay Zekâ** ekranında sen seçersin:
+
+| İzin | Yapay zekâ ne yapabilir |
+|---|---|
+| Yalnız Defter (Kapalı) | Son kayıtlı defteri okur |
+| Canlı Okuma (varsayılan) | Profillerini yeniler; kendi gönderilerini, yorumlarını, analizlerini ve Reddit mesaj kutunu okur |
+| Canlı Okuma + Taslak Hazırlama | Ek olarak sitenin yazma ekranını metinle doldurur. Sen onaylar, sitenin Paylaş düğmesine sen basarsın |
+
+Canlı araçlar: `live_status`, `live_refresh`, `live_read`, `live_draft`. Kuyruk araçları: `list_queue`, `upsert_queue`, `set_queue_status`, `delete_queue`.
+
+Yapay zekânın süreci uygulamayla yalnızca `127.0.0.1` üzerinden konuşur; anahtar her açılışta yenilenir, uygulama kapanınca silinir. Yapay zekâ şifreni, çerezlerini, herkese açık olmayan videolarını ve öbür sitelerin özel mesajlarını göremez, başkasının gönderisini okuyamaz. Paylaşım yapan araç yoktur.
 
 ## Kaynaktan derlemek
 
@@ -44,11 +54,13 @@ cargo build --release
 
 Program `target\release\social-workbench.exe` olarak çıkar.
 
-`SOCIAL_WORKBENCH_DENEME` ortam değişkenine boş bir klasör verirsen uygulama ve testler asıl defterine dokunmaz.
+Testler geçici bir klasör kullanır. `SOCIAL_WORKBENCH_DENEME` ortam değişkenine boş bir klasör verirsen uygulama da asıl defterine dokunmaz.
 
 | Dosya | İçinde ne var |
 |---|---|
-| `cekirdek/canli_web.js` | Kendi profil sayfanı okur. Site değişirse burası düzeltilir |
+| `cekirdek/canli_web.js`, `cekirdek/okuma.js` | Kendi profilini, gönderilerini, yorumlarını ve analizlerini okur. Site değişirse burası düzeltilir |
+| `cekirdek/okuyucu.rs` | Yenilemede kendi sayfalarını sırayla açar |
+| `cekirdek/kopru.rs`, `cekirdek/taslak.rs` | Yapay zekâya yerel köprü ve onayını bekleyen taslak |
 | `cekirdek/kasa.rs`, `cekirdek/defter.rs` | Defter ve Markdown kopyası |
 | `cekirdek/analiz.rs` | Kendi ortancanla karşılaştırma |
 | `cekirdek/muzik.js` | Müzik ölçümü |
@@ -61,7 +73,7 @@ Bu programı buraya kadar tek kişi getirdi, yapılacak çok şey var. Kod yazma
 
 Kolay başlangıçlar:
 
-- **Bir siteyi düzelt.** Site görünümünü değiştirince sayılar okunmaz olur. Okuyan dosya `cekirdek/canli_web.js`.
+- **Bir siteyi düzelt.** Site görünümünü değiştirince sayılar okunmaz olur. Okuyan dosyalar `cekirdek/canli_web.js` ve `cekirdek/okuma.js`.
 - **Çalışmayan siteyi bildir.** Hangi site, hangi sayfa, onu yaz.
 - **Arayüzü İngilizceye çevir.** Yazılar `moduller/*/modul.js` ve `arayuz/` içinde.
 
@@ -71,7 +83,8 @@ Depoyu fork'la, değişikliğini yap, `cargo test` geçsin, pull request yolla. 
 
 - Defterin ve oturumların bilgisayarında, `%APPDATA%\com.yalnizkodlamaci.socialworkbench` klasöründe kalır. Kullanım bilgisi ya da hata kaydı gönderilmez.
 - Şifre ve çerez değeri okunmaz.
-- Yalnızca açtığın sayfa okunur. Tek istisna Telegram: eklediğin kanalların herkese açık sayfası, giriş yapılmadan okunur.
+- Yalnızca açtığın sayfalar ile kendi profillerin, gönderilerin ve analizlerin okunur. Telegram'da eklediğin kanalların herkese açık sayfası, giriş yapılmadan okunur.
+- Siteler sayfalarının programla okunmasını istemeyebilir, çok sık yenilemek hesabını riske atabilir. Yapay zekâ aynı profili üç dakikadan sık yeniletemez, bir saatte 60 sayfadan çok açtıramaz.
 - Kurulu uygulama açılırken bu depodaki son sürüme bakar.
 
 ## Lisans

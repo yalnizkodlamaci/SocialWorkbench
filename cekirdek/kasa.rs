@@ -37,6 +37,21 @@ pub struct Olcum {
     pub b: Option<u64>,
     pub y: Option<u64>,
     pub p: Option<u64>,
+    /// Erişilen tekil kişi.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub e: Option<u64>,
+}
+
+/// Gönderinin altındaki bir yorum. Başkasının yazdığı veridir.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Yorum {
+    pub kim: String,
+    pub metin: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tarih: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub begeni: Option<i64>,
 }
 
 /// Gönderinin içinde ne var: yapay zekâ ya da kullanıcı doldurur.
@@ -121,11 +136,21 @@ pub struct Gonderi {
     pub baslik: String,
     pub url: String,
     pub izlenme: Option<u64>,
+    /// Gönderiyi gören tekil kişi (LinkedIn "erişilen üye", Instagram "görüntüleyenler"). İzlenme aynı kişiyi yeniden sayar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erisim: Option<u64>,
     pub begeni: Option<u64>,
     pub yorum: Option<u64>,
     pub paylasim: Option<u64>,
-    /// Adresten çıkarılamayan yayın zamanı.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kaydetme: Option<u64>,
+    /// Sitenin yazdığı yayın zamanı; yoksa gönderinin adresinden çıkarılır.
     pub tarih: Option<u64>,
+    /// Reddit'in gönderiyi neden göstermediği ("reddit", "automod_filtered", "moderator"...). Boş yazı: sorun yok.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engel: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub yorumlar: Vec<Yorum>,
     /// Sitede görülen müzik adı.
     pub muzik: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -154,6 +179,16 @@ pub struct Kanal {
     pub abone: Option<u64>,
 }
 
+/// Reddit karması ve hesabın açıldığı gün.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Karma {
+    pub toplam: i64,
+    pub yorum: i64,
+    pub gonderi: i64,
+    pub acilis: u64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Gun {
     pub gun: String,
@@ -176,6 +211,9 @@ pub struct Hesap {
     pub kanallar: Vec<Kanal>,
     /// Günlük takipçi sayısı; büyüme buradan görülür.
     pub gecmis: Vec<Gun>,
+    /// Yalnızca Reddit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub karma: Option<Karma>,
 }
 
 /// Gelişim döngüsü: önce `deneme` yazılır, denenir, sonucu işlenir; öğrenilen `kural` olur.
@@ -206,6 +244,16 @@ pub struct KasaVeri {
     pub kayitlar: Vec<Kayit>,
     /// Defterin Markdown kopyasının yazıldığı klasör (Obsidian'da açılabilir).
     pub klasor: String,
+    /// Yapay zekânın canlı pencereye erişimi: "kapali", "oku" ya da "taslak". Boşsa "oku".
+    pub canli_izin: String,
+}
+
+/// Yapay zekânın açık uygulamada ne yapabileceği. Her canlı istekte uygulama tarafında sorulur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd)]
+pub enum Izin {
+    Kapali,
+    Oku,
+    Taslak,
 }
 
 /// Eksik platformları tamamlar, eski sürümün örnek / marka verisini bırakır.
@@ -242,7 +290,7 @@ fn duzenle(mut k: KasaVeri) -> KasaVeri {
 }
 
 /// Adresin içindeki kimlik; yeni gönderide daha büyüktür.
-fn kimlik(url: &str) -> Option<u128> {
+pub fn kimlik(url: &str) -> Option<u128> {
     let son = |ara: &str| url.split_once(ara).map(|(_, s)| s.split(['/', '?', '#']).next().unwrap_or(""));
     if url.contains("instagram.com/") {
         let kod = son("/reel/").or_else(|| son("/p/"))?;
@@ -261,6 +309,12 @@ fn kimlik(url: &str) -> Option<u128> {
         return sayi(url.rsplit('/').next()?);
     }
     None
+}
+
+/// İki adres aynı gönderi mi? Instagram aynı gönderiyi /p/ ve /reel/ ile, LinkedIn hem akışta hem analizde açar.
+pub fn ayni_gonderi(a: &str, b: &str) -> bool {
+    let site = |u: &str| ["instagram.com/", "x.com/", "linkedin.com/"].into_iter().find(|s| u.contains(s));
+    a == b || (site(a).is_some() && site(a) == site(b) && kimlik(a).is_some() && kimlik(a) == kimlik(b))
 }
 
 /// X, Instagram ve LinkedIn yayın zamanını gönderinin kimliğine yazar.
@@ -290,17 +344,18 @@ fn sirala(l: &mut [Gonderi]) {
 
 impl Gonderi {
     pub fn zaman(&self) -> Option<u64> {
-        yayin_zamani(&self.url).or(self.tarih)
+        self.tarih.or_else(|| yayin_zamani(&self.url))
     }
 
     fn olcum_ekle(&mut self, z: u64) {
-        let o = Olcum { z, i: self.izlenme, b: self.begeni, y: self.yorum, p: self.paylasim };
-        if (o.i, o.b, o.y, o.p) == (None, None, None, None) {
+        let o = Olcum { z, i: self.izlenme, b: self.begeni, y: self.yorum, p: self.paylasim, e: self.erisim };
+        let sayi = |o: &Olcum| (o.i, o.b, o.y, o.p, o.e);
+        if sayi(&o) == (None, None, None, None, None) {
             return;
         }
         let ilk = self.olcum.len() == 1;
         match self.olcum.last_mut() {
-            Some(s) if (s.i, s.b, s.y, s.p) == (o.i, o.b, o.y, o.p) => {}
+            Some(s) if sayi(s) == sayi(&o) => {}
             // İlk ölçüm hep kalır; sonrakiler kısa aralıkta birleşir.
             Some(s) if z.saturating_sub(s.z) < OLCUM_ARASI && !ilk => *s = Olcum { z: s.z, ..o },
             _ => self.olcum.push(o),
@@ -316,8 +371,25 @@ impl KasaVeri {
         duzenle(Self::default())
     }
 
+    /// Ayar ekranındaki seçenek.
+    pub fn canli_izin_adi(&self) -> &'static str {
+        match self.izin() {
+            Izin::Kapali => "kapali",
+            Izin::Oku => "oku",
+            Izin::Taslak => "taslak",
+        }
+    }
+
+    pub fn izin(&self) -> Izin {
+        match self.canli_izin.as_str() {
+            "" | "oku" => Izin::Oku,
+            "taslak" => Izin::Taslak,
+            _ => Izin::Kapali,
+        }
+    }
+
     pub fn gonderi(&mut self, url: &str) -> Sonuc<&mut Gonderi> {
-        self.hesaplar.iter_mut().flat_map(|h| h.istatistik.gonderiler.iter_mut()).find(|g| g.url == url).ok_or_else(|| Hata::yeni("gonderi", "Bu gönderi defterde yok."))
+        self.hesaplar.iter_mut().flat_map(|h| h.istatistik.gonderiler.iter_mut()).find(|g| ayni_gonderi(&g.url, url)).ok_or_else(|| Hata::yeni("gonderi", "Bu gönderi defterde yok."))
     }
 
     pub fn kayit(&mut self, id: &str) -> Sonuc<&mut Kayit> {
@@ -368,13 +440,21 @@ impl Hesap {
         }
         let mut yeni: Vec<Gonderi> = Vec::new();
         for g in gonderiler.iter().filter(|g| !g.url.is_empty()) {
-            match i.gonderiler.iter_mut().find(|e| e.url == g.url) {
+            match i.gonderiler.iter_mut().find(|e| ayni_gonderi(&e.url, &g.url)) {
                 Some(e) => {
                     e.izlenme = g.izlenme.or(e.izlenme);
+                    e.erisim = g.erisim.or(e.erisim);
+                    e.kaydetme = g.kaydetme.or(e.kaydetme);
                     e.begeni = g.begeni.or(e.begeni);
                     e.yorum = g.yorum.or(e.yorum);
                     e.paylasim = g.paylasim.or(e.paylasim);
                     e.tarih = g.tarih.or(e.tarih);
+                    if g.engel.is_some() {
+                        e.engel = g.engel.clone();
+                    }
+                    if !g.yorumlar.is_empty() {
+                        e.yorumlar = g.yorumlar.clone();
+                    }
                     if !g.baslik.is_empty() {
                         e.baslik = g.baslik.clone();
                     }
@@ -393,7 +473,7 @@ impl Hesap {
                     }
                     e.olcum_ekle(z);
                 }
-                None if !yeni.iter().any(|y| y.url == g.url) => {
+                None if !yeni.iter().any(|y| ayni_gonderi(&y.url, &g.url)) => {
                     let mut g = g.clone();
                     g.olcum_ekle(z);
                     yeni.push(g);
@@ -413,6 +493,10 @@ impl Hesap {
 pub fn kasa_klasoru() -> PathBuf {
     if let Some(d) = env::var_os("SOCIAL_WORKBENCH_DENEME") {
         return PathBuf::from(d);
+    }
+    // Testler kullanıcının defterine dokunmaz.
+    if cfg!(test) {
+        return env::temp_dir().join("social-workbench-test");
     }
     if let Some(app) = env::var_os("APPDATA") {
         return PathBuf::from(app).join("com.yalnizkodlamaci.socialworkbench");
@@ -545,6 +629,33 @@ mod testler {
         let a = i.gonderiler.iter().find(|x| x.url == "a").unwrap();
         assert_eq!((a.izlenme, a.begeni, a.notum.as_str(), a.icerik.muzik.as_str(), a.olcum.len()), (Some(5), Some(2), "benim", "davul", 2));
         assert!(i.gonderiler.iter().find(|x| x.url == "b").unwrap().olcum.is_empty());
+    }
+
+    #[test]
+    fn ayni_gonderi_iki_adresle_iki_kez_yazilmaz() {
+        let mut h = Hesap::default();
+        let (reel, p) = ("https://www.instagram.com/a/reel/DhZOa1VuM2d/", "https://www.instagram.com/a/p/DhZOa1VuM2d/");
+        h.istatistik_ekle(None, "", &[g(reel, Some(756), None), g(p, None, Some(32))]);
+        h.istatistik_ekle(None, "", &[Gonderi { erisim: Some(645), kaydetme: Some(2), tarih: Some(1_766_714_326_000), yorumlar: vec![Yorum { kim: "a".into(), metin: "b".into(), ..Default::default() }], ..g(p, None, Some(32)) }]);
+        h.istatistik_ekle(None, "", &[g(reel, Some(760), None)]);
+        let l = &h.istatistik.gonderiler;
+        assert_eq!((l.len(), l[0].url.as_str(), l[0].izlenme, l[0].erisim, l[0].begeni, l[0].kaydetme, l[0].yorumlar.len()), (1, reel, Some(760), Some(645), Some(32), Some(2), 1));
+        assert_eq!((l[0].zaman(), l[0].olcum.last().unwrap().e), (Some(1_766_714_326_000), Some(645)));
+        // Telegram'da mesaj numarası kanala özeldir; iki kanalın aynı numarası aynı gönderi değildir.
+        assert!(!ayni_gonderi("https://t.me/bir/7", "https://t.me/iki/7"));
+        assert!(!ayni_gonderi("https://youtu.be/a", "https://youtu.be/b") && !ayni_gonderi("https://x.com/a/status/", "https://x.com/b/status/"));
+    }
+
+    #[test]
+    fn eski_defter_yeni_alanlar_olmadan_acilir() {
+        let k: KasaVeri = serde_json::from_str(r#"{"surum":5,"hesaplar":[{"id":"linkedin","web_bagli":true,"istatistik":{"gonderiler":[{"url":"u","izlenme":3,"olcum":[{"z":1,"i":3}]}]}}]}"#).unwrap();
+        assert_eq!(k.izin(), Izin::Oku);
+        let k = duzenle(k);
+        let g = &k.hesaplar.iter().find(|h| h.id == "linkedin").unwrap().istatistik.gonderiler[0];
+        assert!(g.erisim.is_none() && g.engel.is_none() && g.yorumlar.is_empty());
+        // Tanınmayan izin kapalı sayılır.
+        assert_eq!([("kapali", Izin::Kapali), ("taslak", Izin::Taslak), ("hepsi", Izin::Kapali)].map(|(a, i)| KasaVeri { canli_izin: a.into(), ..Default::default() }.izin() == i), [true; 3]);
+        assert!(!serde_json::to_string(g).unwrap().contains("erisim"));
     }
 
     #[test]

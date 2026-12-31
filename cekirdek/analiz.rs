@@ -66,6 +66,18 @@ fn soru_mu(s: &str) -> bool {
     SORU.is_match(s)
 }
 
+/// Reddit gönderiyi neden göstermiyor. Yazarı kendi gönderisini hep görür, bu yüzden ayrıca söylenir.
+pub fn engel_yazisi(engel: &str) -> Option<&'static str> {
+    Some(match engel {
+        "" => return None,
+        "reddit" => "Reddit'in filtresine takılmış, senden başka kimse görmüyor. Moderatörler onaylarsa açılır.",
+        "automod_filtered" => "AutoModerator bekletiyor. Moderatörler onaylayınca görünür.",
+        "moderator" => "Moderatörler kaldırmış.",
+        "deleted" | "author" => "Silinmiş.",
+        _ => "Reddit kaldırmış.",
+    })
+}
+
 fn linkli(s: &str) -> bool {
     ["http", "youtu.be/", "youtube.com/", "t.me/", ".com/"].iter().any(|k| s.contains(k))
 }
@@ -164,7 +176,8 @@ pub fn gonderi_durumlari(h: &Hesap) -> Vec<Value> {
                 Some(k) if k <= 0.6 => "zayif",
                 Some(_) => "orta",
             };
-            let mut bak: Vec<String> = Vec::new();
+            let engel = g.engel.as_deref().and_then(engel_yazisi);
+            let mut bak: Vec<String> = engel.iter().map(|e| e.to_string()).collect();
             let etiket = g.baslik.matches('#').count();
             let en_cok = if h.id == "x" { 2 } else { 5 };
             if matches!(h.id.as_str(), "x" | "instagram" | "linkedin" | "tiktok") && etiket > en_cok {
@@ -189,7 +202,7 @@ pub fn gonderi_durumlari(h: &Hesap) -> Vec<Value> {
                     bak.push(format!("Bir öncekinden {dk} dakika sonra atılmış, birbirinin önünü kesmiş olabilir."));
                 }
             }
-            json!({ "tarih": tarih, "durum": durum, "kat": kat.map(|k| (k * 10.0).round() / 10.0), "bak": bak, "ses": g.ses.as_ref().map(ses_yorumu).unwrap_or_default() })
+            json!({ "tarih": tarih, "durum": durum, "engel": engel, "kat": kat.map(|k| (k * 10.0).round() / 10.0), "bak": bak, "ses": g.ses.as_ref().map(ses_yorumu).unwrap_or_default() })
         })
         .collect()
 }
@@ -236,6 +249,17 @@ mod testler {
         assert_eq!((d[0]["durum"].as_str(), d[5]["durum"].as_str(), d[9]["durum"].as_str()), (Some("zayif"), Some("orta"), Some("iyi")));
         assert!(d[0]["bak"][0].as_str().unwrap().contains("soru") && d[9]["bak"].as_array().unwrap().is_empty());
         assert_eq!(hesap_ozeti(&Hesap::default())["veri_az"], true);
+    }
+
+    #[test]
+    fn filtreye_takilan_gonderi_soylenir() {
+        let mut h = Hesap { id: "reddit".into(), ..Default::default() };
+        for (n, e) in [None, Some(""), Some("reddit"), Some("moderator")].into_iter().enumerate() {
+            h.istatistik.gonderiler.push(Gonderi { baslik: "Sizce?".into(), url: n.to_string(), engel: e.map(String::from), ..Default::default() });
+        }
+        let d = gonderi_durumlari(&h);
+        assert!(d[0]["engel"].is_null() && d[1]["engel"].is_null() && d[1]["bak"].as_array().unwrap().is_empty());
+        assert!(d[2]["engel"].as_str().unwrap().contains("filtresine") && d[2]["bak"][0] == d[2]["engel"] && d[3]["engel"].as_str().unwrap().contains("Moderatör"));
     }
 
     #[test]

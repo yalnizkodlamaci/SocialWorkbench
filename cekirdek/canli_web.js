@@ -1,6 +1,7 @@
 // Açık sayfada GERÇEKTEN giriş yapılmış mı, kimin hesabı ve kendi gönderilerinin sayıları ne, onu söyler.
 // Sonuç Rust tarafına dönen bir JSON yazısıdır. Çerez değeri, şifre, mesaj okunmaz; yalnızca
 // "oturum işareti var mı" sorulur. Başkalarının profilleri ve gönderileri hesaba yazılmaz.
+// Uygulama verirse: __sw_ben hesabın bilinen adı, __sw_okuyucu sayfayı okuyucu pencerenin açtığı.
 (function () {
   try {
     var host = (location.hostname || '').toLowerCase(), yol = location.pathname || '/';
@@ -10,47 +11,36 @@
       : site('facebook.com') ? 'facebook' : site('telegram.org') || host === 't.me' ? 'telegram' : '';
     if (!p || document.readyState === 'loading') return '';
 
-    var q = function (s, k) { return (k || document).querySelector(s); };
-    var txt = function (el) { return el ? (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
-    // Kesilen yazının sonunda yarım emoji kalırsa sonuç bozuk sayılır.
-    var kes = function (s, n) { return s.slice(0, n).replace(/[\uD800-\uDBFF]$/, ''); };
+    var Y = window.__sw_oku, q = Y.q, txt = Y.txt, sayi = Y.sayi, once = Y.once, kes = Y.kes;
     var isaret = function (ad) { return new RegExp('(?:^|;\\s*)' + ad + '=[^;]').test(document.cookie); };
     var betik = function (ara) { for (var i = 0; i < document.scripts.length; i++) { var t = document.scripts[i].textContent; if (t && t.indexOf(ara) >= 0) return t; } return ''; };
-    // "1.234", "12,5 B", "3.4K", "2 Mn" -> sayı; sayı yoksa null.
-    var sayi = function (s) {
-      var m = String(s == null ? '' : s).replace(/\u00a0/g, ' ').match(/(\d[\d.,]*)\s*(bin|mn|k|m|b)?(?![a-zçğıöşü])/i);
-      if (!m) return null;
-      var e = (m[2] || '').toLowerCase();
-      if (!e) return parseInt(m[1].replace(/[.,]/g, ''), 10);
-      return Math.round((parseFloat(m[1].replace(',', '.')) || 0) * (e === 'm' || e === 'mn' ? 1e6 : 1e3));
-    };
-    // Bir yazının içinde kelimeden önceki sayı: "12 beğeni, 3 yanıt".
-    var once = function (s, kelime) {
-      var m = String(s || '').replace(/\u00a0/g, ' ').match(new RegExp('(\\d[\\d.,]*(?:\\s?(?:bin|mn|k|m|b))?)\\s*(?:' + kelime + ')', 'i'));
-      return m ? sayi(m[1]) : null;
-    };
     var TAKIP = 'takipçi|followers?|abone|subscribers?';
     var ilk = ''; try { ilk = decodeURIComponent(yol.split('/')[1] || ''); } catch (e) { /* bozuk adres */ }
     var ayni = function (a, b) { return !!a && a.toLowerCase() === String(b).toLowerCase(); };
-    var S = window.__sw_onbellek || (window.__sw_onbellek = {});
+    var S = window.__sw_onbellek || (window.__sw_onbellek = {}), bilinen = window.__sw_ben || '';
 
-    // Instagram beğeni ve yorumu yalnızca fare gönderinin üstündeyken gösterir; kullanıcı gezerken görülen not alınır.
+    // Instagram küçük resmin üstünde önce beğeniyi, sonra yorumu yazar. Beğenisi gizlenen gönderide yalnızca yorum vardır.
+    var ustYazi = function (a) {
+      var l = Y.hepsi('ul li', a).map(function (x) { return sayi(txt(x)); }).filter(function (n) { return n != null; });
+      return l.length > 1 ? { b: l[0], y: l[1], n: 2 } : l.length ? { b: null, y: l[0], n: 1 } : null;
+    };
+    // Profil sayfasında bu yazı yalnızca fare gönderinin üstündeyken vardır; kullanıcı gezerken görülen not alınır.
     if (p === 'instagram' && !S.uste) {
       S.uste = {};
       document.addEventListener('mouseover', function (o) {
         var a = o.target.closest && o.target.closest('main a[href*="/p/"], main a[href*="/reel/"]');
         if (!a || /\/reels\/?$/.test(location.pathname)) return;
         setTimeout(function () {
-          var l = [].filter.call(a.querySelectorAll('span, li, div'), function (x) { return !x.children.length && /^[\d.,]+\s?(B|Mn|K|M|bin)?$/i.test(txt(x)); }).map(function (x) { return sayi(txt(x)); });
-          if (l.length) S.uste[a.pathname] = l;
+          var l = ustYazi(a); if (l) S.uste[a.pathname] = l;
         }, 250);
       }, true);
     }
-    var mz = '', sarkilar = [], yalnizBilinen = false, ok = false, cikis = false, u = '', url = '', bio = '', takipci = null, g = [], gizli = [], kanal = null;
+    var mz = '', sarkilar = [], yalnizBilinen = false, ok = false, cikis = false, u = '', url = '', bio = '', takipci = null, g = [], gizli = [], kanal = null, karma = null;
     var ekle = function (baslik, adres, s) {
       baslik = kes((baslik || '').replace(/\s+/g, ' ').trim(), 220);
       if (g.length >= 40 || (!baslik && !adres)) return;
-      g.push({ baslik: baslik, url: (adres || '').split('?')[0], izlenme: s.i == null ? null : s.i, begeni: s.b == null ? null : s.b, yorum: s.y == null ? null : s.y, paylasim: s.p == null ? null : s.p, tarih: s.t || null, ses: s.ses || undefined, muzik: (s.m || '').slice(0, 120) });
+      g.push({ baslik: baslik, url: (adres || '').split('?')[0], izlenme: s.i == null ? null : s.i, begeni: s.b == null ? null : s.b, yorum: s.y == null ? null : s.y, paylasim: s.p == null ? null : s.p,
+        erisim: s.e == null ? null : s.e, kaydetme: s.k == null ? null : s.k, engel: s.en == null ? null : s.en, yorumlar: (s.yr || []).filter(Boolean).slice(0, 20), tarih: s.t || null, ses: s.ses || undefined, muzik: (s.m || '').slice(0, 120) });
     };
 
     // Gezinme çubuğundaki kendi profil bağlantısı: sabit sayfaların yanında duran tek kişi adı.
@@ -83,7 +73,7 @@
         if (u && ayni(ilk, u) && !/\/with_replies/.test(yol)) {
           bio = txt(q('[data-testid="UserDescription"]'));
           takipci = sayi(txt(q('a[href="/' + u + '/verified_followers" i], a[href="/' + u + '/followers" i]')));
-          if (takipci == null) takipci = once(txt(q('main') || document.body).slice(0, 5000), TAKIP);
+          if (takipci == null && !yalnizBilinen) takipci = once(txt(q('main') || document.body).slice(0, 5000), TAKIP);
           var bagSec = 'a[href^="/' + u + '/status/" i]', gorulen = {};
           document.querySelectorAll(bagSec).forEach(function (bag) {
             var no = (bag.getAttribute('href').match(/\/status\/(\d+)/) || [])[1];
@@ -120,10 +110,11 @@
           if (takipci == null && meta) takipci = once(meta.content, TAKIP);
           document.querySelectorAll('main a[href*="/p/"], main a[href*="/reel/"]').forEach(function (a) {
             if (!/\/(p|reel)\/[\w-]+\/?$/.test(a.pathname)) return;
-            var res = q('img[alt]', a), s = {}, l = [];
+            var res = q('img[alt]', a), s = {}, l = [], uy = ustYazi(a) || (S.uste && S.uste[a.pathname]);
             a.querySelectorAll('span, li, div').forEach(function (x) { if (!x.children.length && /^[\d.,]+\s?(B|Mn|K|M|bin)?$/i.test(txt(x))) l.push(sayi(txt(x))); });
-            if (/\/reels\/?$/.test(yol)) { if (l.length) s.i = l[l.length - 1]; } else if (l.length) { s.b = l[0]; s.y = l[1]; }
-            var gz = S.uste && S.uste[a.pathname]; if (gz) { s.b = gz[0]; s.y = gz[1]; }
+            // Reels sayfasında izlenme en alttadır; beğeni ile yorum da sayfada hazır durur.
+            if (/\/reels\/?$/.test(yol) && l.length > (uy ? uy.n : 0)) s.i = l[l.length - 1];
+            if (uy) { s.b = uy.b; s.y = uy.y; }
             ekle(res ? res.getAttribute('alt') : '', a.href, s);
           });
         }
@@ -133,14 +124,9 @@
           var kutu = q('[role="dialog"]') || q('main') || document.body, yz = ab[1] || '';
           if (!yz) [].some.call(kutu.querySelectorAll('a[href^="/"]'), function (a) { var m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9._]{1,30})\/$/); if (m && !yasak.test(m[1])) { yz = m[1]; return true; } });
           if (ayni(yz, u)) {
-            var RAKAM = /^[\d.,]+\s?(B|Mn|K|M|bin)?$/i, simge = function (ad) {
-              var l = kutu.querySelectorAll('svg[aria-label]');
-              for (var i = 0; i < l.length; i++) if (ad.test(l[i].getAttribute('aria-label'))) for (var n = l[i].parentElement, d = 0; n && d < 10; n = n.parentElement, d++) { var t = txt(n); if (RAKAM.test(t)) return sayi(t); if (t) break; }
-              return null;
-            };
             // Reel oynarken müziği ve görüntüsü ölçülür (muzik.js); şarkının hangi yerinden alındığı sayfanın kendi verisindedir.
             var vd = [].filter.call((kutu.querySelector('video') ? kutu : document).querySelectorAll('video'), function (e) { return e.readyState > 1; }).sort(function (a, b) { return b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight; })[0];
-            var ses = window.__sw_muzik && window.__sw_muzik.bak(vd, ab[3]), mb = q('a[href*="/reels/audio/"]', kutu), mno = mb && (mb.getAttribute('href').match(/\/reels\/audio\/(\d+)/) || [])[1], gadr = 'https://www.instagram.com/' + u + '/' + ab[2] + '/' + ab[3] + '/';
+            var ses = window.__sw_muzik && !window.__sw_okuyucu && window.__sw_muzik.bak(vd, ab[3]), mb = q('a[href*="/reels/audio/"]', kutu), mno = mb && (mb.getAttribute('href').match(/\/reels\/audio\/(\d+)/) || [])[1], gadr = 'https://www.instagram.com/' + u + '/' + ab[2] + '/' + ab[3] + '/';
             if (ses) {
               ses = Object.assign({}, ses, { muzik_url: mno ? 'https://www.instagram.com/reels/audio/' + mno + '/' : '' });
               // Şarkının sayfası açılınca karşılaştırmak için yalnızca bu bilgisayarda durur.
@@ -149,7 +135,12 @@
             S.muzikTani = JSON.stringify({ video: !!vd, olcum: window.__sw_muzik && window.__sw_muzik.durum, bitti: !!ses });
             // Sayfanın kendi başlığı ("Gönderi") gönderinin yazısı değildir.
             var bh = [].filter.call(kutu.querySelectorAll('h1'), function (e) { return !/^(gönderi|post|reels?|reel videosu)$/i.test(txt(e)); })[0];
-            ekle(txt(bh), gadr, { ses: ses || undefined, m: txt(q('a[href*="/reels/audio/"]', kutu)), b: simge(/^(beğen|like|unlike)/i), y: simge(/^(yorum|comment)/i) });
+            // Düzenlenen gönderide yazının yanındaki tarih düzenleme günüdür; yayın günü gönderinin kendi bağlantısındadır.
+            var gunler = Y.hepsi('time[datetime]', kutu).filter(function (e) { var a = e.closest('a'); return !a || a.getAttribute('href').indexOf('/c/') < 0; }), kendi = gunler.filter(function (e) { var a = e.closest('a'); return a && a.getAttribute('href').indexOf(ab[3]) >= 0; });
+            var gun = (kendi.length ? kendi : gunler).map(function (e) { return Date.parse(e.getAttribute('datetime')); }).filter(Boolean).sort(function (a, b) { return a - b; })[0];
+            var gonder = Y.simge(kutu, /^(paylaş|share|gönder|send)$/i), yeniden = Y.simge(kutu, /^(yeniden paylaş|repost)/i);
+            ekle(Y.igYazi(kutu) || txt(bh), gadr, { ses: ses || undefined, m: txt(q('a[href*="/reels/audio/"]', kutu)), t: gun, yr: Y.igYorumlar(kutu),
+              b: Y.simge(kutu, /^(beğen|like|unlike)/i), y: Y.simge(kutu, /^(yorum yap|comment)/i), p: gonder == null && yeniden == null ? null : (gonder || 0) + (yeniden || 0) });
           }
         }
         // Kendi Reel'inde kullandığın müziğin sayfası: Reel'deki parça şarkının neresinden alınmış?
@@ -160,6 +151,8 @@
           mz = JSON.stringify({ muzikSayfa: 1, kayit: !!kayit, kaynak: src ? src.slice(0, 40) : '', sonuc: sr && sr.sonuc, hata: sr && sr.hata });
           if (sr && sr.sonuc) ekle('', kayit.url, { ses: Object.assign({}, kayit.ses, { onde: !!sr.sonuc.kesin }) });
         }
+        // Analiz sayfasında menü yoktur; o sayfayı yalnızca gönderinin sahibi görür.
+        if (!u && /^\/insights\//.test(yol)) u = bilinen;
         if (u) { url = 'https://www.instagram.com/' + u + '/'; u = '@' + u; }
       }
     } else if (p === 'tiktok') {
@@ -180,17 +173,22 @@
       }
     } else if (p === 'reddit') {
       // Reddit'e "ben kimim" diye sorulur; cevap bir sonraki taramada okunur.
-      if (!S.r && (S.rn = (S.rn || 0) + 1) <= 3) {
-        S.r = { bekle: 1 };
-        fetch('/api/me.json', { credentials: 'same-origin' }).then(function (c) { if (!c.ok) throw 0; return c.json(); })
-          .then(function (j) { S.r = { ben: (j && j.data) || {} }; }).catch(function () { S.r = null; });
-      }
-      var ben = S.r && S.r.ben, acik = q('shreddit-app[user-logged-in="true"]');   // hesap menüsü düğmesi oturum yokken de var, ona bakılmaz
+      var bk = Y.getir('/api/me.json').veri, ben = bk ? bk.data || {} : null, acik = q('shreddit-app[user-logged-in="true"]');   // hesap menüsü düğmesi oturum yokken de var, ona bakılmaz
       if (ben && ben.name) {
         u = ben.name; takipci = ben.total_karma == null ? null : ben.total_karma; bio = (ben.subreddit && ben.subreddit.public_description) || '';
+        karma = { toplam: ben.total_karma || 0, yorum: ben.comment_karma || 0, gonderi: ben.link_karma || 0, acilis: Math.round((ben.created_utc || 0) * 1000) };
+        // Filtreye takılan gönderi yazarına normal görünür; neden kaldırıldığı kullanıcının kendi gönderi listesindedir.
+        var kendiListe = /^\/(user|u)\//.test(yol) || /\/comments\//.test(yol) ? Y.cocuklar(Y.getir('/user/' + encodeURIComponent(u) + '/submitted.json?limit=40&raw_json=1').veri) : [], yazilan = {};
+        kendiListe.forEach(function (d) {
+          if (!d.permalink || !ayni(d.author, u)) return;
+          yazilan[d.permalink] = 1;
+          ekle(d.title, 'https://www.reddit.com' + d.permalink, { b: Math.max(0, d.score || 0), y: d.num_comments, t: d.created_utc ? Math.round(d.created_utc * 1000) : null, en: d.removed_by_category || '' });
+        });
         document.querySelectorAll('shreddit-post').forEach(function (a) {
-          if (!ayni(a.getAttribute('author'), u)) return;
-          ekle(a.getAttribute('post-title'), 'https://www.reddit.com' + (a.getAttribute('permalink') || ''), { b: sayi(a.getAttribute('score')), y: sayi(a.getAttribute('comment-count')) });
+          var adr = a.getAttribute('permalink') || '';
+          if (!ayni(a.getAttribute('author'), u) || yazilan[adr]) return;
+          var serit = txt(q('[slot*="removed"], [slot*="moderation"], [slot*="filtered"]', a)), en = a.getAttribute('removed-by-category') || (/filt(er|re)/i.test(serit) ? 'reddit' : /moderat/i.test(serit) ? 'moderator' : null);
+          ekle(a.getAttribute('post-title'), 'https://www.reddit.com' + adr, { b: sayi(a.getAttribute('score')), y: sayi(a.getAttribute('comment-count')), t: Date.parse(a.getAttribute('created-timestamp')) || null, en: en });
         });
       }
       ok = !!u || !!acik; cikis = !ok && (!!ben || !!q('#login-button, a[href*="reddit.com/login"], a[href^="/login"]'));
@@ -211,18 +209,37 @@
         if (!S.li && ilk === 'in' && yol.split('/')[2] && yol.split('/')[2] !== 'me') {
           var lk = yol.split('/')[2], ln = (performance.getEntriesByType('navigation')[0] || {}).name || '';
           if (/\/in\/me(\/|$)/.test(ln) || q('a[href*="/in/' + lk + '/edit/"], a[href*="/in/' + lk + '/overlay/"][href*="edit"]')) S.li = lk;
+          // Analiz bağlantısını yalnızca gönderinin sahibi görür.
+          if (!S.li && (ayni(lk, bilinen) || q('a[href*="/analytics/post-summary/"]'))) S.li = lk;
+        }
+        // Akış, gönderi ve analiz sayfalarında soldaki kimlik kartı giriş yapan kişinindir.
+        if (!S.li && /^\/(feed|analytics|sharing)(\/|$)/.test(yol)) {
+          var kk = q('#feedIdentityModuleComponentRef a[href*="/in/"], main aside a[href*="/in/"]'), km = kk && kk.href.match(/\/in\/([^/?#]+)/);
+          if (km) S.li = km[1];
         }
         if (S.li) {
           u = S.li; try { u = decodeURIComponent(u); } catch (e) { /* olduğu gibi */ }
           url = 'https://www.linkedin.com/in/' + S.li + '/';
           if (ilk === 'in' && ayni(yol.split('/')[2], S.li)) {
-            takipci = once(txt(q('main')).slice(0, 4000), TAKIP);
+            // Eski sayfa "38 takipçi", yenisi "Takipçiler 38" yazar.
+            var lt = txt(q('main')).slice(0, 4000), tk2 = lt.match(/(?:takipçiler|followers)\s+(\d[\d.,]*(?:\s?(?:bin|mn|k|m|b))?)(?![a-zçğıöşü\d])/i);
+            takipci = tk2 ? sayi(tk2[1]) : once(lt, TAKIP);
             document.querySelectorAll('.feed-shared-update-v2').forEach(function (a) {
               var urn = a.getAttribute('data-urn') || '';
               ekle(txt(q('.update-components-text, .feed-shared-update-v2__description', a)), urn ? 'https://www.linkedin.com/feed/update/' + urn + '/' : '',
                 { b: sayi(txt(q('.social-details-social-counts__reactions-count', a))), y: sayi(txt(q('.social-details-social-counts__comments', a))), i: once(txt(a), 'gösterim|impressions?') });
             });
           }
+          // Yeni sayfa: her kendi gönderinin altında analiz bağlantısı var, gönderinin numarası da orada yazar.
+          if (/\/recent-activity\/|^\/feed\/update\//.test(yol)) document.querySelectorAll('a[href*="/analytics/post-summary/"]').forEach(function (b) {
+            var urn = (decodeURIComponent(b.getAttribute('href')).match(/urn:li:\w+:\d+/) || [])[0], kart = b.parentElement;
+            for (; kart && kart.tagName !== 'MAIN' && !q('[data-testid="expandable-text-box"], button[aria-label]', kart); kart = kart.parentElement);
+            if (!urn || !kart || kart.tagName === 'MAIN') return;
+            // Yazısız gönderide bağlantıdan sonraki ilk yazı yorumdur, gönderinin değildir.
+            var yk = q('[data-testid="expandable-text-box"]', kart); if (yk && !(yk.compareDocumentPosition(b) & 4)) yk = null;
+            ekle(txt(yk).replace(/\s*…\s*(daha fazla|more)$/i, ''), 'https://www.linkedin.com/feed/update/' + urn + '/',
+              { i: once(txt(b), 'gösterim|impressions?'), b: Y.dugme(kart, /^(tepki düğmesi|reaction button)/i), y: Y.dugme(kart, /^(yorum yap|comment)$/i), p: Y.dugme(kart, /^(paylaş|yeniden paylaş|yeniden yayınla|repost)$/i) });
+          });
         }
       }
     } else if (p === 'facebook') {
@@ -237,7 +254,8 @@
     } else if (p === 'youtube') {
       var giris = window.ytcfg && window.ytcfg.get ? window.ytcfg.get('LOGGED_IN') : undefined, kno = yol.match(/^\/channel\/(UC[\w-]+)/);
       if (host.indexOf('studio.') === 0) {
-        ok = !!kno; u = txt(q('#entity-name'));
+        // Tek videonun sayfasında soldaki ad kanalın değil videonundur; oturum açık olmasa Studio zaten açılmaz.
+        ok = !!kno || (/^\/video\//.test(yol) && !!q('ytcp-app')); u = kno ? txt(q('#entity-name')) : '';
         if (kno) url = 'https://www.youtube.com/channel/' + kno[1];
         takipci = sayi(txt(q('ytcd-channel-facts-item .metric-value-big')));
         document.querySelectorAll('ytcp-video-row').forEach(function (a) {
@@ -273,10 +291,23 @@
       ok = !!localStorage.getItem('user_auth'); cikis = !ok;
     }
 
+    // Kendi gönderisinin analiz sayfası: gösterim ile erişilen tekil kişi ayrı sayılardır.
+    // X ve YouTube analizi, gönderi listesindeki izlenmenin gerisinden gelir; defterde listedeki kalır.
+    var ak = ok && /^(linkedin|instagram)$/.test(p) && Y.analizKoku(), az = ak ? Y.sayilar(Y.olcumler(ak)) : null;
+    if (az && (az.i != null || az.e != null)) {
+      var no2 = (decodeURIComponent(yol).match({ linkedin: /(urn:li:\w+:\d+)/, instagram: /\/media\/(\d+)/ }[p]) || [])[1] || '';
+      // Instagram analiz adresinde gönderinin numarası yazar; gönderinin adresi aynı numaranın 64'lük yazımıdır.
+      if (p === 'instagram' && no2) { var kn = BigInt(no2), kd = '', HARF = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; while (kn > 0n) { kd = HARF[Number(kn % 64n)] + kd; kn /= 64n; } no2 = kd; }
+      var aadr = !no2 ? '' : p === 'linkedin' ? 'https://www.linkedin.com/feed/update/' + no2 + '/' : url + 'reel/' + no2 + '/';
+      yalnizBilinen = true;
+      // Instagram'ın "Paylaşımlar" sayısında yeniden paylaşım yoktur; gönderinin kendi sayfasındaki toplam esas alınır.
+      if (aadr) ekle('', aadr, { i: az.i, e: az.e, b: az.b, y: az.y, k: az.k, p: p === 'linkedin' ? az.p : null });
+    }
+
     // Kendi profil fotoğrafı 96 piksele küçültülür; bir sonraki taramada hazır olur.
     var RESIM = { x: function (k) { return q('a[href="/' + k + '/photo" i] img') || q('a[href="/' + k + '" i] img'); }, instagram: function (k) { return q('a[href="/' + k + '/" i] img'); },
       youtube: function () { return [].find.call(document.images, function (i) { return /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//.test(i.src); }); },
-      tiktok: function () { return q('a[data-e2e="nav-profile"] img, [data-e2e="user-avatar"] img'); }, linkedin: function () { return q('.global-nav__me img, .feed-identity-module img[class*="photo"], main a[href*="/in/' + S.li + '"] img'); } };
+      tiktok: function () { return q('a[data-e2e="nav-profile"] img, [data-e2e="user-avatar"] img'); }, linkedin: function () { return q('.global-nav__me img, .feed-identity-module img[class*="photo"], main a[href*="/in/' + S.li + '"] img:not([alt=""])'); } };
     var ri = kanal ? q('.tgme_channel_info_header img, .tgme_page_photo_image') : ok && u && RESIM[p] ? RESIM[p](u.replace(/^@/, '')) : null;
     if (ri && ri.src && S.resimden !== ri.src && /^https:/.test(ri.src)) {
       S.resimden = ri.src;
@@ -297,6 +328,6 @@
 
     if (p === 'instagram' && ab && S.muzikTani) tani = S.muzikTani;
     if (mz) tani = mz;
-    return JSON.stringify({ tani: tani, p: p, ok: ok, cikis: cikis, gizli: gizli, yalniz_bilinen: yalnizBilinen, kanal: kanal, u: kes(u, 80), url: url, bio: kes(bio, 300), takipci: takipci, resim: S.resim || '', gonderiler: g, sarkilar: sarkilar });
+    return JSON.stringify({ tani: tani, p: p, ok: ok, cikis: cikis, gizli: gizli, yalniz_bilinen: yalnizBilinen, kanal: kanal, karma: karma, u: kes(u, 80), url: url, bio: kes(bio, 300), takipci: takipci, resim: S.resim || '', gonderiler: g, sarkilar: sarkilar });
   } catch (e) { return ''; }
 })()
