@@ -1,6 +1,6 @@
 [package]
 name = "social-workbench"
-version = "2.2.0"
+version = "2.3.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/yalnizkodlamaci/SocialWorkbench"
@@ -29,6 +29,13 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"
 url = "2"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Memory",
+] }
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",

@@ -2,13 +2,13 @@
 import { h, koy } from '/cekirdek/oge.js';
 import { bildir, kopyala, pano, parcali, tus } from '/cekirdek/bilesen.js';
 
-const ORNEK = 'Social Workbench\'te profillerimi yenile. Yeni gönderilerimi değerlendir, içinde ne olduğunu yaz, denemelerin sonucunu işle, sırada ne deneyeceğimi söyle.';
+const ORNEK = 'Social Workbench\'te açık hesaplarımı canlı gez, akışa ve son gönderilerime ekran görüntüsüyle bak; öğrendiklerini Obsidian\'a kaydet ve sırada ne yapacağımızı söyle.';
 const IZIN = [
   ['kapali', 'Yalnız Defter (Kapalı)', 'Sitelere bakamaz, son kayıtlı defteri okur.'],
-  ['oku', 'Canlı Okuma', 'Kendi profillerini yeniler; güncel sayıları, yorumları ve analizleri okur.'],
-  ['taslak', 'Canlı Okuma + Taslak Hazırlama', 'Ek olarak yazma ekranını açıp metni doldurur ve onayını ister. Paylaş düğmesine her zaman sen basarsın.'],
+  ['oku', 'Canlı Okuma + Canlı Gezinti', 'Profilleri yeniler; açık oturumlu sosyal medya sitelerinde canlı gezer, kaydırır, akışı okur ve ekran görüntüsü alır. Paylaşım/beğeni/takip yapmaz.'],
+  ['taslak', 'Canlı Gezinti + Taslak Hazırlama', 'Ek olarak yazma ekranını açıp metni doldurur ve onayını ister. Paylaş düğmesine her zaman sen basarsın.'],
 ];
-const IS = { yenile: 'profilleri yeniledi', 'oku:post': 'gönderini okudu', 'oku:comments': 'yorumlarını okudu', 'oku:analytics': 'analizini okudu', 'oku:inbox': 'mesaj kutunu okudu', taslak: 'taslak hazırladı' };
+const IS = { yenile: 'profilleri yeniledi', 'oku:post': 'gönderini okudu', 'oku:comments': 'yorumlarını okudu', 'oku:analytics': 'analizini okudu', 'oku:inbox': 'mesaj kutunu okudu', taslak: 'taslak hazırladı', gez_git: 'canlı sayfaya gitti', gez_kaydir: 'sayfayı kaydırdı', gez_oku: 'canlı sayfayı okudu', gez_goruntu: 'ekran görüntüsü aldı', gez_tikla: 'gezinti öğesine tıkladı' };
 const hataYaz = (e) => bildir(e.message, true);
 
 export default {
@@ -60,11 +60,11 @@ export default {
 
     return {
       govde: h('div', {}, pano('Yapay zekâ', {}, h('div', { className: 'kaydir am-ic' },
-        kart('Canlı pencerene ne kadar girebilsin?', 'Yapay zekâ yalnız bu uygulama açıkken ve senin oturumlarınla okur. Şifreni göremez, başkasının sayfasını gezmez, paylaşım yapamaz.', null, izinler, durum),
+        kart('Canlı pencerene ne kadar girebilsin?', 'Yapay zekâ yalnız bu uygulama açıkken ve senin oturumlarınla gezer/okur. Şifreni, çerezlerini ve özel mesajlarını göremez; paylaşım, beğeni, takip veya silme yapamaz.', null, izinler, durum),
         kart('1. Bir kez bağla', 'Kullandığın uygulamayı seç, ayarını kopyala.', null, h('div', { className: 'am-sec' }, secili, h('div', { className: 'bosluk' }), dosyaTus, ayarTus), ayar, yer),
-        kart('2. Sonra bunu söyle', 'Profillerini yeniler, defteri okur, notlarını ve sırada ne deneyeceğini deftere yazar. Bir dahaki sefere oradan devam eder.', tus('Cümleyi Kopyala', () => kopyala(ORNEK, 'Cümle')), h('p', { className: 'kanit' }, ORNEK)),
+        kart('2. Sonra bunu söyle', 'Açık sitelerde canlı gezer, ekran görüntüsü ve akış okur; kurallarını ve hafızanı doğrudan Obsidian kasanda tutar.', tus('Cümleyi Kopyala', () => kopyala(ORNEK, 'Cümle')), h('p', { className: 'kanit' }, ORNEK)),
         kart('Son canlı işler', 'Yapay zekânın bu oturumda canlı yaptığı her şey burada yazar. Okurken alttaki çubuktan durdurabilirsin.', null, isler),
-        kart('Yapay zekâ neye erişir?', 'Deftere: herkese açık gönderilerin, sayıları, son yorumları, notların, kuyruğun ve gönderiye bağladığın dosyalar. Canlı okuma açıksa kendi gönderilerinin sayfalarına, analizlerine ve Reddit mesaj kutuna. Gizli videolarını, öbür sitelerin özel mesajlarını, şifrelerini ve çerezlerini göremez. Siteler sayfaların programla okunmasını sevmez; gerekmedikçe yeniletme.'),
+        kart('Yapay zekâ neye erişir?', 'Canlı okuma açıksa açık oturumlu 8 sosyal medya sitesinde serbestçe gezebilir, kaydırabilir, sayfa metnini/akışını okuyabilir ve gerçek ekran görüntüsü alabilir. Şifreler, çerezler, özel mesajlar (/direct, /messages, /messaging) ve hesap güvenliği sayfaları kapalıdır; paylaşma, beğenme, takip etme veya silme yapamaz.'),
       ))),
     };
   },

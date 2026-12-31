@@ -24,7 +24,7 @@ const GUN: u64 = 24 * 3_600_000;
 /// Yapay zekâ aynı profili bundan sık yeniletemez; az önce okunan sayılar geri verilir.
 const AI_ARA: u64 = 3 * 60_000;
 /// Yapay zekânın bir saatte açtırabileceği sayfa. Döngüye giren bir yapay zekâ hesabı tehlikeye atmasın.
-const AI_SAYFA: usize = 60;
+const AI_SAYFA: usize = 120;
 /// Kendi sayfasına da bakılacak son gönderiler.
 const EK_GONDERI: usize = 3;
 
@@ -61,6 +61,15 @@ pub fn kalan_hak() -> usize {
         l.pop_front();
     }
     AI_SAYFA.saturating_sub(l.len())
+}
+
+/// Canlı gezinti veya okuyucu için saatlik sayfa hakkından bir adet düşer.
+pub fn hak_kullan() -> Sonuc<()> {
+    if kalan_hak() == 0 {
+        return Err(Hata::yeni("sinir", format!("Yapay zekâ bu saatte {AI_SAYFA} sayfa açtı. Hesabın kısıtlanmasın diye biraz ara veriliyor.")));
+    }
+    AI_ACILAN.lock().unwrap().push_back(kasa::simdi_ms());
+    Ok(())
 }
 
 fn duyur(app: &AppHandle, f: impl FnOnce(&mut Durum)) {

@@ -330,19 +330,23 @@ pub fn olustur(app: &AppHandle, etiket: &str, u: Url, konum: LogicalPosition<f64
     let profil = kasa::kasa_klasoru().join("web-oturum");
     let _ = std::fs::create_dir_all(&profil);
     let app_load = app.clone();
-    let site = etiket != OKUYUCU;
+    let okuyucu_mu = etiket == OKUYUCU;
+    let site = etiket.starts_with("site-");
     let mut builder = WebviewBuilder::new(etiket, WebviewUrl::External(u))
         .data_directory(profil)
-        // Okuyucu arkada açılınca kullanıcının yazdığı yerden imleci almasın.
+        // Okuyucu veya arka plan gezgini açılınca kullanıcının yazdığı yerden imleci almasın.
         .focused(site)
         // "Google ile devam et" gibi girişler açılır pencere ister; aynı oturumu paylaşır.
         .on_new_window(move |_u, _f| if site { NewWindowResponse::Allow } else { NewWindowResponse::Deny })
         .on_page_load(move |wv, yuk| {
-            if !site {
+            if okuyucu_mu {
                 // Okuyucunun sayfasını okuyucunun kendisi tarar.
                 if yuk.event() == PageLoadEvent::Started {
                     OKUYUCU_SAYFA.fetch_add(1, Ordering::SeqCst);
                 }
+                return;
+            }
+            if !site {
                 return;
             }
             if yuk.event() != PageLoadEvent::Finished {
@@ -364,7 +368,7 @@ pub fn olustur(app: &AppHandle, etiket: &str, u: Url, konum: LogicalPosition<f64
                 tara_webview(&app, &wv);
             });
         });
-    if !site {
+    if okuyucu_mu {
         builder = builder.initialization_script(OKUYUCU_JS);
     }
     pencere.add_child(builder, konum, boyut).map_err(|e| Hata::yeni("tarayici", format!("Site açılamadı: {e}")))
@@ -372,6 +376,10 @@ pub fn olustur(app: &AppHandle, etiket: &str, u: Url, konum: LogicalPosition<f64
 
 pub fn site(app: &AppHandle, id: &str) -> Option<Webview> {
     app.get_webview(&format!("site-{id}"))
+}
+
+pub fn acik_id() -> Option<String> {
+    ACIK.lock().unwrap().clone()
 }
 
 fn acik_site(app: &AppHandle) -> Option<Webview> {

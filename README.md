@@ -36,12 +36,12 @@ While the app is open it can also read live. You choose how far that goes on the
 | Permission | What the assistant can do |
 |---|---|
 | Yalnız Defter (notebook only) | Read the last saved notebook |
-| Canlı Okuma (live reading, default) | Refresh your profiles, read your own posts, their comments and statistics, and your Reddit inbox |
-| Canlı Okuma + Taslak Hazırlama (with drafts) | Also open the site's compose screen with the text filled in. You approve it and press the site's share button |
+| Canlı Okuma + Canlı Gezinti (default) | Refresh your profiles, read posts/comments/analytics/Reddit inbox, and **browse live signed-in tabs** (navigate, scroll, read page/feed text, take real WebView2 JPEG screenshots, read-only navigation clicks) |
+| Canlı Gezinti + Taslak Hazırlama (with drafts) | Also open the site's compose screen with the text filled in. You approve it and press the site's share button |
 
-Live tools: `live_status`, `live_refresh`, `live_read`, `live_draft`. Queue tools: `list_queue`, `upsert_queue`, `set_queue_status`, `delete_queue`.
+Live browsing tools: `live_navigate`, `live_scroll`, `live_read_page`, `live_screenshot`, `live_click`. Live data & draft tools: `live_status`, `live_refresh`, `live_read`, `live_draft`. Queue tools: `list_queue`, `upsert_queue`, `set_queue_status`, `delete_queue`.
 
-The assistant's process talks to the app over `127.0.0.1` only, with a random key that is new at every start and gone when the app closes. The assistant cannot see passwords, cookies, non-public videos or private messages of other sites, it cannot read other people's posts, and no tool can publish.
+The assistant's process talks to the app over `127.0.0.1` only, with a random key that is new at every start and gone when the app closes. The assistant cannot see passwords, cookies, security settings or private messages (`/direct`, `/messages`, `/messaging`), and no tool can publish, like, follow, delete or reply. Durable strategy and rules can live directly in your Obsidian vault (`Documents\Sosyal Medya Defteri`).
 
 ## Build it yourself
 
@@ -61,7 +61,7 @@ The tests use a temporary folder. Set `SOCIAL_WORKBENCH_DENEME` to an empty fold
 | File | Contents |
 |---|---|
 | `cekirdek/canli_web.js`, `cekirdek/okuma.js` | Read your own profile, posts, comments and statistics. If a site changes its layout, these are the files to fix |
-| `cekirdek/okuyucu.rs` | Opens your own pages one after another for a refresh |
+| `cekirdek/okuyucu.rs`, `cekirdek/gezgin.rs` | Opens pages for refresh and powers live WebView browsing + native WebView2 JPEG screenshots |
 | `cekirdek/kopru.rs`, `cekirdek/taslak.rs` | Local bridge to the assistant, and drafts waiting for your approval |
 | `cekirdek/kasa.rs`, `cekirdek/defter.rs` | The notebook and its Markdown copy |
 | `cekirdek/analiz.rs` | Comparison with your own median |

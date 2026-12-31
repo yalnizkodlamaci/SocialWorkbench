@@ -4,6 +4,7 @@
 //! - Her istekte kullanıcının seçtiği izne burada, uygulama tarafında bakılır. Ne yapıldığı Yapay Zekâ ekranında yazar.
 
 use crate::{
+    gezgin,
     kasa::{self, Hesap, Izin, KasaVeri},
     okuyucu, taslak,
 };
@@ -78,7 +79,21 @@ pub fn kapat() {
 }
 
 fn ac(yol: &std::path::Path, isle: impl Fn(Value) -> Value + Send + Sync + 'static) -> io::Result<u16> {
-    let dinleyici = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let mut son_hata = None;
+    let mut dinleyici = None;
+    for _ in 0..4 {
+        match TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) {
+            Ok(d) => {
+                dinleyici = Some(d);
+                break;
+            }
+            Err(e) => {
+                son_hata = Some(e);
+                std::thread::sleep(Duration::from_millis(120));
+            }
+        }
+    }
+    let dinleyici = dinleyici.ok_or_else(|| son_hata.unwrap_or_else(|| io::Error::other("kapı açılamadı")))?;
     let k = Kopru { port: dinleyici.local_addr()?.port(), token: anahtar()?, pid: std::process::id(), surum: env!("CARGO_PKG_VERSION").into() };
     if let Some(p) = yol.parent() {
         fs::create_dir_all(p)?;
@@ -106,7 +121,7 @@ fn ac(yol: &std::path::Path, isle: impl Fn(Value) -> Value + Send + Sync + 'stat
 
 fn konus(b: TcpStream, k: &Kopru, isle: &dyn Fn(Value) -> Value) -> io::Result<()> {
     b.set_read_timeout(Some(Duration::from_secs(5)))?;
-    b.set_write_timeout(Some(Duration::from_secs(5)))?;
+    b.set_write_timeout(Some(Duration::from_secs(15)))?;
     let mut o = BufReader::new(b.try_clone()?);
     let (kod, govde) = match istek_oku(&mut o, k.port, &k.token) {
         // İşin çökmesi köprüyü kapatmaz.
@@ -197,7 +212,7 @@ async fn istek_isle(app: &AppHandle, v: Value) -> Value {
         return json!({ "ok": true, "veri": durum() });
     }
     let gerek = match is.as_str() {
-        "yenile" | "oku" => Izin::Oku,
+        "yenile" | "oku" | "gez_git" | "gez_kaydir" | "gez_oku" | "gez_goruntu" | "gez_tikla" => Izin::Oku,
         "taslak" => Izin::Taslak,
         _ => return json!({ "ok": false, "mesaj": format!("Bilinmeyen iş: {is}") }),
     };
@@ -209,6 +224,11 @@ async fn istek_isle(app: &AppHandle, v: Value) -> Value {
         match is.as_str() {
             "yenile" => okuyucu::yenile(app, if platform.is_empty() || platform == "all" { vec![] } else { vec![platform.clone()] }, true, YENILEME_BEKLE).await,
             "oku" => okuyucu::oku(app, &platform, &yazi("url"), &yazi("mod")).await,
+            "gez_git" => gezgin::git(app, &yazi("url"), &platform, veri["bekle_ms"].as_u64().unwrap_or(2200)).await,
+            "gez_kaydir" => gezgin::kaydir(app, &platform, veri["yon"].as_str().unwrap_or("down"), veri["miktar"].as_i64().unwrap_or(750), veri["bekle_ms"].as_u64().unwrap_or(900)).await,
+            "gez_oku" => gezgin::sayfa_oku(app, &platform, veri["en_cok"].as_u64().unwrap_or(8000) as usize).await,
+            "gez_goruntu" => gezgin::ekran_goruntusu(app, &platform, veri["en"].as_u64().unwrap_or(1024) as u32).await,
+            "gez_tikla" => gezgin::tikla(app, &platform, &yazi("metin"), &yazi("secici"), veri["bekle_ms"].as_u64().unwrap_or(1200)).await,
             _ => match serde_json::from_value(veri.clone()) {
                 Ok(i) => taslak::hazirla(app, i).await,
                 Err(e) => Err(crate::hata::Hata::yeni("veri", e.to_string())),
@@ -216,7 +236,8 @@ async fn istek_isle(app: &AppHandle, v: Value) -> Value {
         }
         .map_err(|e| e.mesaj)
     };
-    is_yaz(app, &if is == "oku" { format!("oku:{}", yazi("mod")) } else { is }, &platform, sonuc.is_ok(), sonuc.as_ref().err().map_or("", |s| s));
+    let kayit_p = if !platform.is_empty() { platform.clone() } else { sonuc.as_ref().ok().and_then(|v| v["platform"].as_str()).unwrap_or("").to_string() };
+    is_yaz(app, &if is == "oku" { format!("oku:{}", yazi("mod")) } else { is }, &kayit_p, sonuc.is_ok(), sonuc.as_ref().err().map_or("", |s| s));
     match sonuc {
         Ok(v) => json!({ "ok": true, "veri": v }),
         Err(m) => json!({ "ok": false, "mesaj": m }),

@@ -34,12 +34,12 @@ Uygulama açıkken canlı da okuyabilir. Ne kadarına izin verdiğini **Yapay Ze
 | İzin | Yapay zekâ ne yapabilir |
 |---|---|
 | Yalnız Defter (Kapalı) | Son kayıtlı defteri okur |
-| Canlı Okuma (varsayılan) | Profillerini yeniler; kendi gönderilerini, yorumlarını, analizlerini ve Reddit mesaj kutunu okur |
-| Canlı Okuma + Taslak Hazırlama | Ek olarak sitenin yazma ekranını metinle doldurur. Sen onaylar, sitenin Paylaş düğmesine sen basarsın |
+| Canlı Okuma + Canlı Gezinti (varsayılan) | Profillerini yeniler; gönderi, yorum, analiz ve Reddit kutusunu okur; **açık oturumlu sitelerde canlı gezer** (sayfaya git, kaydır, akış/metin oku, gerçek WebView2 ekran görüntüsü al, salt-okunur gezinti tıkla) |
+| Canlı Gezinti + Taslak Hazırlama | Ek olarak sitenin yazma ekranını metinle doldurur. Sen onaylar, sitenin Paylaş düğmesine sen basarsın |
 
-Canlı araçlar: `live_status`, `live_refresh`, `live_read`, `live_draft`. Kuyruk araçları: `list_queue`, `upsert_queue`, `set_queue_status`, `delete_queue`.
+Canlı gezinti araçları: `live_navigate`, `live_scroll`, `live_read_page`, `live_screenshot`, `live_click`. Canlı okuma ve taslak araçları: `live_status`, `live_refresh`, `live_read`, `live_draft`. Kuyruk araçları: `list_queue`, `upsert_queue`, `set_queue_status`, `delete_queue`.
 
-Yapay zekânın süreci uygulamayla yalnızca `127.0.0.1` üzerinden konuşur; anahtar her açılışta yenilenir, uygulama kapanınca silinir. Yapay zekâ şifreni, çerezlerini, herkese açık olmayan videolarını ve öbür sitelerin özel mesajlarını göremez, başkasının gönderisini okuyamaz. Paylaşım yapan araç yoktur.
+Yapay zekânın süreci uygulamayla yalnızca `127.0.0.1` üzerinden konuşur; anahtar her açılışta yenilenir, uygulama kapanınca silinir. Yapay zekâ şifreni, çerezlerini, hesap güvenliği sayfalarını ve özel mesajlarını (`/direct`, `/messages`, `/messaging`) göremez; paylaşma, beğenme, takip etme, silme veya cevap gönderme yapamaz. Kalıcı kural ve hafıza notları doğrudan Obsidian kasanda (`Belgeler\Sosyal Medya Defteri`) tutulur.
 
 ## Kaynaktan derlemek
 
@@ -59,7 +59,7 @@ Testler geçici bir klasör kullanır. `SOCIAL_WORKBENCH_DENEME` ortam değişke
 | Dosya | İçinde ne var |
 |---|---|
 | `cekirdek/canli_web.js`, `cekirdek/okuma.js` | Kendi profilini, gönderilerini, yorumlarını ve analizlerini okur. Site değişirse burası düzeltilir |
-| `cekirdek/okuyucu.rs` | Yenilemede kendi sayfalarını sırayla açar |
+| `cekirdek/okuyucu.rs`, `cekirdek/gezgin.rs` | Yenilemede sayfaları açar; canlı WebView gezintisi ve gerçek WebView2 ekran görüntüsü alır |
 | `cekirdek/kopru.rs`, `cekirdek/taslak.rs` | Yapay zekâya yerel köprü ve onayını bekleyen taslak |
 | `cekirdek/kasa.rs`, `cekirdek/defter.rs` | Defter ve Markdown kopyası |
 | `cekirdek/analiz.rs` | Kendi ortancanla karşılaştırma |

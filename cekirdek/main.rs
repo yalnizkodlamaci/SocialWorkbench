@@ -7,6 +7,7 @@ mod acilis;
 mod analiz;
 mod canli_web;
 mod defter;
+mod gezgin;
 mod guncelleme;
 mod hata;
 mod hatalar;

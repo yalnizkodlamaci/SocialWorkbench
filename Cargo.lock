@@ -3211,7 +3211,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "social-workbench"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "base64 0.22.1",
  "image",
@@ -3226,6 +3226,8 @@ dependencies = [
  "time",
  "tokio",
  "url",
+ "webview2-com",
+ "windows",
  "windows-sys 0.61.2",
 ]
 
